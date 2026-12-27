@@ -41,7 +41,7 @@ function checks(e, st) {
     if (!isSleeve(e.view) && e.w > 42) out.push('Lebar lebih dari 42 cm. Film DTF dan meja sablon umumnya lebih sempit, tanya vendor dulu.');
   } else out.push('Cetak sampai jahitan. Banyak vendor cuma bisa kalau dicetak sebelum kaos dijahit, tanya dulu.');
   if (e.type === 'image' && !e.vector) { const dpi = Math.round(e.px / (elW(e, geo(st)) / 2.54)); if (dpi < 150) out.push(`Gambar cuma ${dpi} dpi di ukuran ini, hasil cetak bisa pecah. Cari file yang lebih besar atau kecilkan desainnya.`); }
-  if (st.neck === 'polo' && e.view === 'front' && !e.full) { const b = box(e, geo(st)); if (b.x < 1.8 && b.x + b.w > -1.8 && b.y < 24) out.push('Kena jalur kancing polo. Geser ke samping atau turunkan.'); }
+  const bk = BUKAAN[st.buka]; if (st.neck === 'polo' && bk.p && e.view === 'front' && !e.full) { const b = box(e, geo(st)); if (b.x < 1.8 && b.x + b.w > -1.8 && b.y < geo(st).neck + bk.p + .4) out.push('Kena ' + (bk.y || st.buka === 'dalam' ? 'jalur kancing' : bk.warna.toLowerCase()) + ' di tengah dada. Geser ke samping atau turunkan.'); }
   if (e.logo && e.tintMode === 'putih' && !e.tint && lum(isSleeve(e.view) ? st.color.sleeve : st.color.body) > .8) out.push('Tulisan logo putih tidak kelihatan di kaos terang. Centang Ganti warna tulisan putih.');
   const under = isSleeve(e.view) ? st.color.sleeve : st.color.body, c = e.type === 'image' ? e.tint && e.tintMode !== 'putih' && e.tint : e.color;
   if (c && !e.outline && Math.abs(lum(c) - lum(under)) < .12) out.push('Warna desain hampir sama dengan warna kaos, bisa tidak kelihatan.');
@@ -93,8 +93,8 @@ async function specCanvas(st) {
   const LN = (a, b, d, e, col = rule, w = 1) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(a, b); x.lineTo(d, e); x.stroke(); };
   x.fillStyle = '#fff'; x.fillRect(0, 0, 1754, 1240);
   x.fillStyle = blue; x.fillRect(0, 0, 1754, 92);
-  T(clipText((x.font = fnt(700, 32), x), st.name || 'Kaos tanpa nama', 1000), 48, 58, 700, 32, '#fff');
-  const g = geo(st), kerah = { o: 'O-neck', v: 'V-neck', polo: 'Polo' }[st.neck];
+  T(clipText((x.font = fnt(700, 32), x), st.name || 'Kaos tanpa nama', 760), 48, 58, 700, 32, '#fff');
+  const g = geo(st), kerah = namaKerah(st);
   T(`${kerah}, lengan ${st.long ? 'panjang' : 'pendek'}, potongan ${st.fit}`, 1390, 40, 500, 16, '#fff', 'right');
   T(`Gambar memakai ukuran ${st.size}. ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`, 1390, 64, 500, 16, '#fff', 'right');
   const lg = await loadImg(LOGO_XMPE); x.drawImage(lg, 1550, 12, 148, 148 * lg.naturalHeight / lg.naturalWidth);
@@ -147,7 +147,7 @@ async function specCanvas(st) {
   });
   y += 25 + 6 * 27; T('Total', sx, y, 700, 16); T(sum ? sum + ' pcs' : 'belum diisi', sx + 500, y, 700, 16, ink, 'right');
   y += 42; T('Warna', sx, y, 700, 15, blue);
-  const wr = warna(st), daftar = [['Badan', wr.body], ['Lengan', wr.sleeve], ['Kerah', wr.rib], ...(st.cuff ? [['Karet', wr.cuff]] : []), ...(st.neck === 'polo' ? [['Kancing', wr.plak]] : [])], rapat = daftar.length > 3, lb = rapat ? 504 / daftar.length : 170, kt = rapat ? 24 : 38, fs = rapat ? 12.5 : 14; daftar.forEach(([t, h], i) => { const X = sx + i * lb; x.fillStyle = h; x.fillRect(X, y + 12, kt, 38); x.strokeStyle = '#8b999e'; x.lineWidth = 1; x.strokeRect(X, y + 12, kt, 38); T(t, X + kt + 8, y + 28, 700, fs); T(h.toUpperCase(), X + kt + 8, y + 47, 500, fs, soft); });
+  const wr = warna(st), daftar = [['Badan', wr.body], ['Lengan', wr.sleeve], ['Kerah', wr.rib], ...(st.cuff ? [['Karet', wr.cuff]] : []), ...(st.neck === 'polo' && BUKAAN[st.buka].warna ? [[BUKAAN[st.buka].warna, wr.plak]] : [])], rapat = daftar.length > 3, lb = rapat ? 504 / daftar.length : 170, kt = rapat ? 24 : 38, fs = rapat ? 12.5 : 14; daftar.forEach(([t, h], i) => { const X = sx + i * lb; x.fillStyle = h; x.fillRect(X, y + 12, kt, 38); x.strokeStyle = '#8b999e'; x.lineWidth = 1; x.strokeRect(X, y + 12, kt, 38); T(t, X + kt + 8, y + 28, 700, fs); T(h.toUpperCase(), X + kt + 8, y + 47, 500, fs, soft); });
   y += 88; T('Bahan', sx, y, 700, 15, blue); x.font = fnt(500, 15); T(clipText(x, st.bahan || 'belum diisi', 410), sx + 84, y);
   y += 28; T('Catatan', sx, y, 700, 15, blue); x.font = fnt(500, 15);
   wrap(x, (st.note || '-').replace(/\n/g, ' '), 415, 3).forEach((l, i) => T(l, sx + 84, y + i * 21));

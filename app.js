@@ -6,7 +6,7 @@ const COLORS = [['Putih', '#ffffff'], ['Putih tulang', '#efe9dc'], ['Abu misty',
 const TEKNIK = ['', 'DTF', 'Plastisol', 'Rubber', 'Polyflex', 'Bordir', 'Sublimasi'];
 
 const logoEl = () => ({ type: 'image', name: 'Logo XMPE', src: LOGO_XMPE, sid: 'xmpe', px: 1400, logo: true, nobg: false, tint: lum(st.color.body) > .55 ? '#17252b' : '', tintMode: 'putih', ar: 1400 / 648 });
-const blank = () => ({ v: 1, name: '', neck: 'o', fit: 'slim', long: false, cuff: false, color: { body: '#ffffff', sleeve: '#ffffff', rib: '#ffffff', cuff: '', plak: '' }, size: 'L', sizes: structuredClone(SIZE_DEFAULT), qty: {}, bahan: '', note: '', els: [] });
+const blank = () => ({ v: 1, name: '', neck: 'o', kerah: 'lipat', buka: 'kancing2', fit: 'slim', long: false, cuff: false, color: { body: '#ffffff', sleeve: '#ffffff', rib: '#ffffff', cuff: '', plak: '' }, size: 'L', sizes: structuredClone(SIZE_DEFAULT), qty: {}, bahan: '', note: '', els: [] });
 let st = blank(), view = 'front', sel = null, slot = 'dada-tengah', tab = 'kaos', leher = 'o', karet = { kaos: false, polo: true }, target = 'all', zoom = 1, pan = [0, 0], adding = '';
 let past = [], future = [], last, mode = '3d', has3d = true;
 const wide = matchMedia('(min-width:1100px)');
@@ -48,7 +48,7 @@ addEventListener('visibilitychange', () => { if (document.hidden && last) { clea
 function clean(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.els)) throw new Error('Bukan file proyek Mockup XMPE');
   const b = blank(), hex = (v, f) => /^#[0-9a-f]{6}$/i.test(v) ? v : f, num = (v, f) => Number.isFinite(+v) && v !== '' && v !== null ? +v : f, str = (v, m) => String(v ?? '').slice(0, m);
-  const o = { ...b, name: str(d.name, 60), neck: ['o', 'v', 'polo'].includes(d.neck) ? d.neck : 'o', fit: Object.hasOwn(SIZE_DEFAULT, d.fit) ? d.fit : 'reguler', long: !!d.long, cuff: d.cuff === undefined ? d.neck === 'polo' : !!d.cuff, size: SIZE_KEYS.includes(d.size) ? d.size : 'L', bahan: str(d.bahan, 120), note: str(d.note, 600) };
+  const o = { ...b, name: str(d.name, 60), neck: ['o', 'v', 'polo'].includes(d.neck) ? d.neck : 'o', kerah: Object.hasOwn(KERAH, d.kerah) ? d.kerah : 'lipat', buka: Object.hasOwn(BUKAAN, d.buka) ? d.buka : 'kancing2', fit: Object.hasOwn(SIZE_DEFAULT, d.fit) ? d.fit : 'reguler', long: !!d.long, cuff: d.cuff === undefined ? d.neck === 'polo' : !!d.cuff, size: SIZE_KEYS.includes(d.size) ? d.size : 'L', bahan: str(d.bahan, 120), note: str(d.note, 600) };
   for (const k in b.color) o.color[k] = hex(d.color?.[k], b.color[k]);
   for (const f in b.sizes) for (const k of SIZE_KEYS) for (const q in b.sizes[f][k]) o.sizes[f][k][q] = clamp(num(d.sizes?.[f]?.[k]?.[q], b.sizes[f][k][q]), 5, 130);
   for (const k of SIZE_KEYS) { const q = Math.floor(num(d.qty?.[k], 0)); if (q > 0) o.qty[k] = q; }
@@ -199,12 +199,12 @@ const seg = (k, v, o) => `<div class="row seg">${o.map(([a, l]) => `<button data
 const swatch = (attr, v) => `<div class="sw">${COLORS.map(([l, h]) => `<button ${attr} data-hex="${h}" style="background:${h}" title="${l}" aria-label="${l}" aria-pressed="${h === v}"></button>`).join('')}</div>`;
 
 function kaosHtml() {
-  const bagian = [['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', st.neck === 'polo' ? 'Kerah' : 'Leher'], ...(st.cuff ? [['cuff', 'Karet']] : []), ...(st.neck === 'polo' ? [['plak', 'Kancing']] : [])];
+  const bagian = [['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', st.neck === 'polo' ? 'Kerah' : 'Leher'], ...(st.cuff ? [['cuff', 'Karet']] : []), ...(st.neck === 'polo' && BUKAAN[st.buka].warna ? [['plak', BUKAAN[st.buka].warna]] : [])];
   if (!bagian.some(b => b[0] === target)) target = 'all'; const col = target === 'all' ? st.color.body : warna(st)[target];
   const polo = st.neck === 'polo'; if (!polo) leher = st.neck;
-  return `<button class="tgl" role="switch" aria-checked="${polo}" data-kerah="1">${neckIcon('polo')}<span>Kaos berkerah<small>${polo ? 'Aktif: polo dengan kancing' : 'Mati: kaos biasa tanpa kerah'}</small></span><i aria-hidden="true"></i></button>
+  return `<button class="tgl" role="switch" aria-checked="${polo}" data-kerah="1">${neckIcon('polo')}<span>Kaos berkerah<small>${polo ? 'Aktif: ' + namaKerah(st).toLowerCase() : 'Mati: kaos biasa tanpa kerah'}</small></span><i aria-hidden="true"></i></button>
       <button class="tgl" role="switch" aria-checked="${st.cuff}" data-karet="1">${karetIcon}<span>Karet lengan<small>${st.cuff ? 'Aktif: ujung lengan pakai rib' : 'Mati: ujung lengan jahit biasa'}</small></span><i aria-hidden="true"></i></button>
-      ${polo ? '' : `<h2>Bentuk leher</h2>${seg('neck', st.neck, [['o', neckIcon('o') + 'O-neck'], ['v', neckIcon('v') + 'V-neck']])}`}
+      ${polo ? `<h2>Model kerah</h2>${seg('kerah', st.kerah, Object.entries(KERAH).map(([k, l]) => [k, bukaIcon({ kerah: k }) + l])).replace('row seg', 'row seg dua')}<h2>Model bukaan</h2>${seg('buka', st.buka, Object.entries(BUKAAN).map(([k, b]) => [k, bukaIcon({ buka: k }) + b.nama])).replace('row seg', 'row seg tiga')}` : `<h2>Bentuk leher</h2>${seg('neck', st.neck, [['o', neckIcon('o') + 'O-neck'], ['v', neckIcon('v') + 'V-neck']])}`}
       <h2>Warna</h2>${`<div class="row seg${bagian.length > 4 ? ' tiga' : ''}" style="margin-bottom:12px">${bagian.map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>`}${swatch('data-col', col)}
       <label class="f" style="margin-top:14px"><span>Warna lain</span><input type="color" id="i-col" value="${col}"></label>
       <h2>Lengan</h2>${seg('long', st.long, [['false', 'Pendek'], ['true', 'Panjang']])}
@@ -253,6 +253,7 @@ const mini = s => {
 };
 const karetIcon = '<svg viewBox="-24 -4 48 34" aria-hidden="true"><path class="ms" d="M-13 0Q8 -2 15 23L-8 28Q-10 12 -13 10Z"/><path class="mc" d="M14 18L15 23L-8 28L-9 23Z"/></svg>';
 const neckIcon = k => `<svg viewBox="-24 -4 48 34" aria-hidden="true"><path class="ms" d="${bodyPath(geo({ ...st, neck: k, long: false }), false)}"/>${k === 'polo' ? '<path class="mc" d="M-9 -1Q-7 5 0 9L-5 15Q-12 9 -12 1ZM9 -1Q7 5 0 9L5 15Q12 9 12 1ZM0 9V24"/>' : ''}</svg>`;
+const bukaIcon = p => { const s = { ...st, ...p, neck: 'polo', long: false, color: { ...st.color, body: '#ffffff', plak: '#b4c3c8' } }; return `<svg class="bk" viewBox="-17 -4 34 30" aria-hidden="true"><path class="ms" d="${bodyPath(geo(s), false)}"/>${bukaanSvg(s)}<path class="mc" d="${s.kerah === 'berdiri' ? 'M-10.4 .4C-10 6.3 -5.6 9 -.6 9V6.6Q-.6 5.9 -1.4 5.9C-5 5.6 -8.2 3.4 -8.6 -2.7ZM10.4 .4C10 6.3 5.6 9 .6 9V6.6Q.6 5.9 1.4 5.9C5 5.6 8.2 3.4 8.6 -2.7Z' : 'M-8.8 -1.5Q-7 5 -.5 9.4L-6 14.2Q-11.2 8.4 -11.8 1.4ZM8.8 -1.5Q7 5 .5 9.4L6 14.2Q11.2 8.4 11.8 1.4Z'}"/></svg>`; };
 const motifs = v => Object.entries(MOTIF).map(([k, m]) => `<button data-m="${k}" aria-pressed="${k === v}"><canvas width="280" height="68" aria-hidden="true"></canvas>${m[0]}</button>`).join('');
 const drawMotifs = (a, b) => document.querySelectorAll('.mot button').forEach(q => { const c = q.querySelector('canvas'); MOTIF[q.dataset.m][1](c.getContext('2d'), 280, 68, a, b); });
 const sizeLine = () => { const z = st.sizes[st.fit][st.size]; return `Lebar ${cm(z.w)} cm, panjang ${cm(z.l)} cm, lengan ${cm(st.long ? z.ls : z.s)} cm. Angkanya bisa diubah di tab Ukuran.`; };

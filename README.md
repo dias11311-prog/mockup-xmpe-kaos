@@ -4,6 +4,7 @@ Aplikasi web untuk membuat mockup kaos 3D yang bisa diputar 360 derajat, dengan 
 
 - Kaos 3D: putar, zoom, dan geser desain langsung di permukaannya
 - Kaos biasa (O-neck, V-neck) atau berkerah lewat satu tombol, potongan slim, reguler, dan oversize
+- Kaos berkerah: kerah polo atau kerah shanghai, dengan bukaan 2 kancing, 3 kancing, kancing dalam, resleting, belahan V, atau tanpa bukaan
 - Karet lengan bisa dinyalakan atau dimatikan, dengan warna sendiri
 - Mode ukur dengan penggaris: depan, belakang, lengan kanan, lengan kiri
 - Gambar, teks, logo, dan motif bisa digeser, diubah ukurannya, dan diputar

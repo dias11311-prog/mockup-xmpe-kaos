@@ -56,7 +56,7 @@ const Kaos3D = (() => {
     const sh = (i, c) => { const t = 1 - Math.cos(PI / 2 * i / K); return c(t); };
     for (let i = 0; i < K; i++) cols.push(sh(i, L)); for (let i = 0; i <= N; i++) { cols.push(nk(i / N)); } for (let i = K - 1; i >= 0; i--) cols.push(sh(i, R));
     const hem = table(q.hem, 0, m.src.w), RR = 120, hemS = (q.hem[0][1] + q.hem.at(-1)[1]) / 2, grid = [];
-    const E = m.polo ? tepi(m).map(p => m.V(...p).p) : null;
+    const tegak = m.st.kerah === 'berdiri', E = m.polo ? (tegak ? alas(m) : tepi(m)).map(p => m.V(...p).p) : null, eb = tegak ? .6 : 1.5;
     // Tinggi di pola dibaca dari profil garis tengah, supaya baris desain tetap lurus mendatar.
     const mid = [], mx = m.xc(hemS), my = f > 0 ? hem(mx) : m.cy + (hemS - m.cy) * JARAK / (JARAK - m.depth(mx, hemS, -1)); for (let i = 0, d = 0; i <= 160; i++) { const y = mix(low, my, i / 160), p = m.V(m.nc, y, m.depth(m.nc, y, f)).p; if (i) d += len(sub(p, mid[i - 1].p)); mid.push({ p, d }); }
     const flatY = y => { if (y < low) return nd - (low - y) * (low > hi + 4 ? (nd - .4) / (low - hi) : 1 / m.ppc); if (y > my) return g.L + (y - my) / m.ppc * m.k[1]; const i = clamp((y - low) / (my - low) * 160, 0, 159.99), j = Math.floor(i); return mix(nd, g.L, mix(mid[j].d, mid[j + 1].d, i - j) / mid[160].d); };
@@ -65,7 +65,7 @@ const Kaos3D = (() => {
       const xe = m.xc(hemS) + u * m.hw(hemS); if (f > 0) yb = hem(xe); else { const z = m.depth(xe, hemS, -1); yb = m.cy + (hemS - m.cy) * JARAK / (JARAK - z); }
       for (let r = 0; r <= RR; r++) {
         const y = mix(y0, yb, Math.pow(r / RR, 1.15)), Y = Math.max(y, m.tip), x = r ? m.xc(Y) + u * m.hw(Y) : x0, z = (!r && (c <= K || c >= cols.length - 1 - K)) || (Math.abs(u) === 1 && y >= m.arm) ? 0 : m.depth(x, y, f);
-        let ao = 0; if (E && y < 300) { const w = m.V(x, y, z).p; let n = 1e9; for (const e of E) n = Math.min(n, len(sub(e, w))); ao = .3 * Math.exp(-((n / 1.5) ** 2)); }
+        let ao = 0; if (E && y < 300) { const w = m.V(x, y, z).p; let n = 1e9; for (const e of E) n = Math.min(n, len(sub(e, w))); ao = .3 * Math.exp(-((n / eb) ** 2)); }
         const tl = m.st.long ? .75 : .42, h = (y - m.arm) / (hemS - m.arm); if (ao < .01) ao = -.2 * sm((h + .35) / .3) * (1 - sm((h - tl + .3) / .4));
         const v = m.V(x, y, z, { ao }); v.x = x; v.y = y; col.push(v);
       }
@@ -138,6 +138,33 @@ const Kaos3D = (() => {
     return m.tepi = cat(pts, 96);
   }
 
+  // Garis leher penuh satu putaran, dari tengah depan ke kiri, lewat tengkuk, kembali ke tengah depan.
+  function alas(m) {
+    if (m.alas) return m.alas; const a = along(m.q.neck), b = along(m.q.rimSeam), p = [];
+    for (let i = 0; i <= 26; i++) { const [x, y] = a(.5 - .47 * i / 26); p.push([x, y, m.depth(x, y, 1)]); }
+    for (let i = 2; i <= 24; i++) { const [x, y] = b(i / 26); p.push([x, y, m.depth(x, y, -1)]); }
+    for (let i = 26; i >= 0; i--) { const [x, y] = a(.5 + .47 * i / 26); p.push([x, y, m.depth(x, y, 1)]); }
+    const L = cat(p, 180); return m.alas = L.map((q, i) => { const w = Math.min(5, i, 180 - i), o = [0, 0, 0]; let s = 0; for (let j = -w; j <= w; j++) { const g = Math.exp(-((j / (w || 1) * 1.6) ** 2)); s += g; for (const a of [0, 1, 2]) o[a] += L[i + j][a] * g; } return o.map(v => v / s); });
+  }
+  // Kerah shanghai: pita tegak setinggi 3 cm yang mengikuti garis leher, sedikit condong ke dalam.
+  function berdiri(m) {
+    const p = alas(m), N = p.length - 1, pc = m.ppc, jarak = [0]; for (let i = 1; i <= N; i++) jarak.push(jarak[i - 1] + Math.hypot((p[i][0] - p[i - 1][0]) / pc, (p[i][1] - p[i - 1][1]) / pc, p[i][2] - p[i - 1][2]));
+    const T = jarak[N], celah = { belah: BELAH + .15, polos: -.02 }[m.st.buka] ?? .1, bulat = celah > 0 ? 1 : 0, C = 200;
+    const di = s => { let i = 1; while (i < N && jarak[i] < s) i++; const u = clamp((s - jarak[i - 1]) / (jarak[i] - jarak[i - 1] || 1), 0, 1); return [0, 1, 2].map(a => mix(p[i - 1][a], p[i][a], u)); };
+    const prof = [[-.24, .3], [-.14, .44], [.03, .38], [.35, .25], [.7, .22], [.95, .17], [1, .08], [1, -.02], [.95, -.09], [.6, -.08], [.2, -.1], [-.05, -.16], [-.22, -.3]], kol = [];
+    for (let j = 0; j <= C; j++) {
+      // Kolom lebih rapat di dekat bukaan supaya sudut bulatnya halus.
+      const v = j / C, w = v - .8 * Math.sin(2 * PI * v) / (2 * PI), s = mix(celah, T - celah, w), q = di(s), d = Math.min(s, T - s) - celah, r = 1.1, sudut = bulat && d < r ? r - Math.sqrt(Math.max(0, r * r - (r - d) ** 2)) : 0;
+      const o = [(q[0] - m.nc) / pc, q[2] + .5], l = Math.hypot(...o) || 1, depan = sm((q[2] + 1) / 6), H = 3 - sudut, miring = mix(.12, .3, depan), tipis = bulat ? sm(d / .25) * .85 + .15 : 1;
+      kol.push(cat(prof.map(([h, e]) => { const naik = h * H, k = e * tipis - Math.max(0, naik) * miring; return [q[0] + o[0] / l * k * pc, q[1] - naik * pc, q[2] + o[1] / l * k, h]; }).map(a => a.slice(0, 3)), 48));
+    }
+    return [mesh(kol[0].map((_, r) => kol.map((c, j) => {
+      const luar = r <= 26, v = m.V(...c[r], { ao: luar ? .16 * (1 - sm((r - 2) / 9)) : .1 + .1 * sm((r - 28) / 16) });
+      // Foto referensinya berkerah lipat, jadi cahaya diambil dari bagian daun yang rata.
+      v.F = [m.nc - 92, 196 + r * .4]; return v;
+    })), true)];
+  }
+
   // Kerah polo: tegak di leher, melipat di puncak, lalu daunnya jatuh ke luar dengan jarak dari badan.
   function collar(m) {
     const { q } = m, n = 16, S = 96, zk = [0, 0, 0, 0, 1.3, -.9, -3.7, -5.5, -6.1], K = [], Nn = [], pc = m.ppc;
@@ -167,8 +194,10 @@ const Kaos3D = (() => {
     })), true);
     // Kaki kerah: pita tipis yang membungkus tepi leher badan, menyambung dua daun di atas kancing.
     const nk = along(q.neck), J = 90, kaki = [[7, .06], [6, .16], [0, .2], [-4, .14], [-5, 0], [-4, -.14], [2, -.3], [12, -.45]];
-    const pita = mesh(kaki.map(([dy, e]) => [...Array(J + 1)].map((_, j) => { const [x, y] = nk(j / J), w = sm(Math.min(j, J - j) / 14), z = m.depth(x, y + Math.max(0, dy), 1); return m.V(x, y + dy * w, z + e * w, { ao: e < 0 ? .03 : 0 }); })), false);
-    return [daun, pita];
+    // Kalau bukaannya belahan V, pita ini berhenti di tepi belahan.
+    const belah = m.st.buka === 'belah', cari = x => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const c = (a + b) / 2; nk(c)[0] < x ? a = c : b = c; } return a; }, celah = [-1, 1].map(s => cari(m.cx + s * (BELAH + .1) * pc));
+    const pita = (belah ? [[0, celah[0]], [celah[1], 1]] : [[0, 1]]).map(([t0, t1]) => mesh(kaki.map(([dy, e]) => [...Array(J + 1)].map((_, j) => { const t = mix(t0, t1, j / J), [x, y] = nk(t), w = sm(Math.min(t, 1 - t) * J / 14), z = m.depth(x, y + Math.max(0, dy), 1); return m.V(x, y + dy * w, z + e * w, { ao: e < 0 ? .03 : 0 }); })), false));
+    return [daun, ...pita];
   }
 
   // ---------- adegan ----------
@@ -181,9 +210,29 @@ const Kaos3D = (() => {
     float soft(sampler2D t, vec2 p, vec4 c){ float d = c.z * .02, s = 0.; for (int i = -2; i <= 2; i++) s += pick(t, p + vec2(d * float(i), d * 1.7), c) + pick(t, p + vec2(d * float(i), -d * 1.7), c); return s / 10.; }
     void main(){ vec3 n = normalize(vN); if (inside) n = -n; float sB = soft(tB, vB, cB), syn = .5 * ((rim ? sB : soft(tF, vF, cF)) + sB) + .05 * max(n.y, -.6), w = smoothstep(.08, .5, abs(n.z)); syn *= (.92 + .08 * abs(n.x)) * (1. + min(vA, 0.)); float ph = n.z > 0. ? pick(tF, vF, cF) : pick(tB, vB, cB);
       float L = (inside ? mix(syn * .82, ph, smoothstep(0., .5, n.z)) : mix(syn, ph, w)) * (1. - max(vA, 0.)); if (flat2) { gl_FragColor = vec4(1., 0., 0., clamp(1. - L / .9, 0., 1.)); return; }
-      vec3 c = useMap ? texture2D(map, vU).rgb : color; float y = dot(c, vec3(.299, .587, .114)); gl_FragColor = vec4(c * L * gain + (1. - y) * .13 * smoothstep(.55, 1., L), 1.); }`;
+      vec4 q = texture2D(map, vU); if (useMap && q.a < .5) discard; vec3 c = useMap ? q.rgb : color; float y = dot(c, vec3(.299, .587, .114)); gl_FragColor = vec4(c * L * gain + (1. - y) * .13 * smoothstep(.55, 1., L), 1.); }`;
   const photos = {};
-  function photo(url) { if (!photos[url]) { const t = photos[url] = new THREE.Texture(), i = new Image(); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.ready = new Promise(ok => { i.onload = () => { t.image = i; t.needsUpdate = true; need = true; ok(); }; i.src = url; }); } return photos[url]; }
+  function photo(url, pakai = '') {
+    const id = pakai + url; if (photos[id]) return photos[id];
+    const t = photos[id] = new THREE.Texture(), i = new Image(); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    t.ready = new Promise(ok => { i.onload = () => { t.image = pakai ? ratakan(i, pakai) : i; t.needsUpdate = true; need = true; ok(); }; i.src = url; }); return t;
+  }
+  // Foto polo menyimpan bayangan daun kerah dan bekas jalur kancing. Kalau modelnya tidak memakai bagian itu, areanya diisi halus dari kain di sekelilingnya.
+  function ratakan(img, pakai) {
+    const w = img.naturalWidth, h = img.naturalHeight, c = mk(w, h), x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    for (const [X, Y, W, H] of pakai === 'kerah' ? [[262, 96, 292, 224], [356, 176, 100, 220]] : [[356, 176, 100, 220]]) {
+      const im = x.getImageData(X, Y, W, H), D = im.data, k = 4, a = Math.floor(W / k), b = Math.floor(H / k), v = new Float32Array(a * b), tepi = (i, j) => i < 2 || i > a - 3 || j > b - 3 || (pakai !== 'kerah' && j < 2);
+      for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { let s = 0; for (let q = 0; q < k; q++) for (let p = 0; p < k; p++) s += D[((j * k + q) * W + i * k + p) * 4]; v[j * a + i] = tepi(i, j) ? s / k / k : -1; }
+      for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) if (v[j * a + i] < 0) v[j * a + i] = mix(v[j * a], v[j * a + a - 1], i / (a - 1));
+      for (let n = 0; n < 500; n++) for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) if (!tepi(i, j)) v[j * a + i] = (v[j * a + i - 1] + v[j * a + i + 1] + v[Math.max(0, j - 1) * a + i] + v[(j + 1) * a + i]) / 4;
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const u = clamp(i / k - .5, 0, a - 1.01), q = clamp(j / k - .5, 0, b - 1.01), p = Math.floor(u), o = Math.floor(q), z = mix(mix(v[o * a + p], v[o * a + p + 1], u - p), mix(v[(o + 1) * a + p], v[(o + 1) * a + p + 1], u - p), q - o), s = sm(Math.min(i, W - 1 - i, H - 1 - j, pakai === 'kerah' ? 99 : j) / 18), g = (j * W + i) * 4;
+        D[g] = D[g + 1] = D[g + 2] = mix(D[g], z, s);
+      }
+      x.putImageData(im, X, Y);
+    }
+    return c;
+  }
   function init(canvas) {
     cv = canvas; R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, 10, 900);
@@ -193,20 +242,20 @@ const Kaos3D = (() => {
   }
   const blankTex = () => M.blank ||= new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   function kain(m, kind, p = {}) {
-    const s = m.src, full = [0, 0, s.w, s.h], v = kind === 'rib' && m.st.neck === 'v' ? 'body' : kind, F = s[v] , B = m.polo ? kind === 'rib' ? s.ribb : s.back : s.body, u = { map: { value: blankTex() }, color: { value: new THREE.Vector3(1, 1, 1) }, useMap: { value: false }, tF: { value: photo(F) }, tB: { value: photo(B) }, cF: { value: new THREE.Vector4(...(v === 'body' ? full : s.crop)) }, cB: { value: new THREE.Vector4(...(m.polo ? kind === 'rib' ? s.cropb : [0, 0, s.bw, s.bh] : full)) }, gain: { value: 1 }, flat2: { value: false }, inside: { value: false }, rim: { value: false } };
+    const s = m.src, full = [0, 0, s.w, s.h], v = kind === 'rib' && m.st.neck === 'v' ? 'body' : kind, F = s[v] , B = m.polo ? kind === 'rib' ? s.ribb : s.back : s.body, u = { map: { value: blankTex() }, color: { value: new THREE.Vector3(1, 1, 1) }, useMap: { value: false }, tF: { value: photo(F, m.polo && kind === 'body' ? m.st.kerah === 'berdiri' ? 'kerah' : ['zip', 'belah', 'polos'].includes(m.st.buka) ? 'jalur' : '' : '') }, tB: { value: photo(B) }, cF: { value: new THREE.Vector4(...(v === 'body' ? full : s.crop)) }, cB: { value: new THREE.Vector4(...(m.polo ? kind === 'rib' ? s.cropb : [0, 0, s.bw, s.bh] : full)) }, gain: { value: 1 }, flat2: { value: false }, inside: { value: false }, rim: { value: false } };
     for (const n in p.u || {}) u[n].value = p.u[n]; return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: p.side ?? THREE.FrontSide });
   }
   const setCol = (m, h) => { const [r, g, b] = rgb(h); m.uniforms.color.value.set(r / 255, g / 255, b / 255); };
   function part(G, mat, back) { const a = new THREE.Mesh(G, mat); root.add(a); if (back) root.add(new THREE.Mesh(G, back)); return a; }
   function build(st) {
-    stRef = st; const k = JSON.stringify([st.neck, st.fit, st.long, st.cuff, st.sizes[st.fit][st.size]]);
+    stRef = st; const k = JSON.stringify([st.neck, st.kerah, st.buka, st.fit, st.long, st.cuff, st.sizes[st.fit][st.size]]);
     if (k !== key) {
       key = k; if (root) { scene.remove(root); root.traverse(q => { q.geometry?.dispose(); q.material?.dispose(); }); } root = new THREE.Group(); scene.add(root);
       cur = model(st); const g = cur.g; M.panels = {}; for (const t of Object.values(tex)) t.t.dispose(); tex = {};
       M.inB = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true } }); M.inS = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true, gain: .82 } }); M.rib = kain(cur, 'rib', { side: THREE.DoubleSide, u: { rim: !cur.polo } }); M.ribB = kain(cur, 'inn', { side: THREE.DoubleSide, u: { rim: true } });
       const add = (G, v, back) => { const mt = kain(cur, 'body', { u: { useMap: true } }); M.panels[v] = mt; const q = part(G, mt, back); q.userData.view = v; };
       add(body(cur, 1), 'front', M.inB); add(body(cur, -1), 'back', M.inB); for (const s of [1, -1]) { const { G, view } = sleeve(cur, s); add(G, view, M.inS); }
-      if (cur.polo) collar(cur).forEach(G => part(G, M.rib)); else rib(cur).forEach((G, i) => part(G, i ? M.ribB : M.rib));
+      if (cur.polo) (st.kerah === 'berdiri' ? berdiri : collar)(cur).forEach(G => part(G, M.rib)); else rib(cur).forEach((G, i) => part(G, i ? M.ribB : M.rib));
       shadow.position.y = -g.L / 2 - 7; shadow.scale.set(g.W * 1.25, g.W * .7, 1); for (const v in light) delete light[v];
     }
     setCol(M.inB, st.color.body); setCol(M.inS, st.color.sleeve); setCol(M.rib, st.color.rib); setCol(M.ribB, st.color.rib); need = true;
@@ -231,8 +280,11 @@ const Kaos3D = (() => {
         x.globalAlpha = .7; x.strokeStyle = shade(c, -.35); x.lineWidth = .14; x.beginPath(); x.moveTo(b.x, top); x.lineTo(b.x + b.w, top); x.stroke(); x.globalAlpha = 1;
       } else if (g.type === 'polo') { x.strokeStyle = ln; x.globalAlpha = .7; x.lineWidth = .1; x.setLineDash([.4, .2]); x.beginPath(); if (isSleeve(v)) { x.moveTo(b.x, hem - 2.1); x.lineTo(b.x + b.w, hem - 2.1); } else for (const [p, q] of cur.hemPts[v]) x.lineTo(p, q - 2.1); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; }
       if (g.type === 'polo' && v === 'front') {
-        const c = warna(st).plak, dk = lum(c) < .42, e = shade(c, dk ? .24 : -.14), y1 = g.neck + 14.6; x.save(); x.shadowColor = `rgba(0,0,0,${dk ? .45 : .3})`; x.shadowBlur = .4 * pp; x.fillStyle = c; x.fillRect(-1.65, 3, 3.3, y1 - 3); x.restore(); x.strokeStyle = e; x.lineWidth = .09; x.setLineDash([.36, .18]); x.strokeRect(-1.4, 3, 2.8, y1 - 3.3); x.strokeRect(-1.4, y1 - 1.9, 2.8, 1.6); x.setLineDash([]);
-        for (const y of [g.neck + 1.5, g.neck + 7.6]) { const k = dk ? shade(c, .16) : '#fbfaf7'; x.save(); x.shadowColor = `rgba(0,0,0,${dk ? .6 : .4})`; x.shadowBlur = .25 * pp; x.shadowOffsetY = .08 * pp; x.fillStyle = k; x.beginPath(); x.arc(0, y, .56, 0, 7); x.fill(); x.restore(); x.strokeStyle = 'rgba(0,0,0,.28)'; x.lineWidth = .08; x.beginPath(); x.arc(0, y, .4, 0, 7); x.stroke(); x.fillStyle = 'rgba(0,0,0,.55)'; for (const [p, q] of [[-.13, -.13], [.13, -.13], [-.13, .13], [.13, .13]]) { x.beginPath(); x.arc(p, y + q, .06, 0, 7); x.fill(); } }
+        for (const q of bukaan(st)) {
+          const d = new Path2D(q.d); x.save(); x.lineWidth = q.w || 0; x.setLineDash(q.dash ? q.dash.split(' ').map(Number) : []);
+          if (q.lubang) x.globalCompositeOperation = 'destination-out'; if (q.bay) { x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = .3 * pp; x.shadowOffsetY = .05 * pp; }
+          if (q.fill) { x.fillStyle = q.fill; x.fill(d); } x.shadowColor = 'transparent'; if (q.stroke) { x.strokeStyle = q.stroke; x.stroke(d); } x.restore();
+        }
       }
       if (mark && mark.view === v) {
         const q = mark.box; x.save(); x.translate(q.cx, q.y + q.h / 2); x.rotate((mark.rot || 0) * PI / 180); if (mark.slot) { x.fillStyle = 'rgba(228,127,47,.16)'; x.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); } x.strokeStyle = '#e47f2f'; x.lineWidth = .28; x.setLineDash([1, .6]); x.strokeRect(-q.w / 2 - .3, -q.h / 2 - .3, q.w + .6, q.h + .6); x.restore(); x.setLineDash([]);
@@ -291,8 +343,10 @@ const Kaos3D = (() => {
     const D = im.data, isi = []; for (let y = 0; y < h; y++) { const at = i => (y * w + i) * 4; for (const [a, z, s] of [[w >> 1, w, 1], [w >> 1, -1, -1]]) { let q = 0; for (let i = a; i !== z; i += s) { const k = at(i); if (D[k]) q = D[k + 3]; else { D[k + 3] = q; isi.push(k); } } } for (let i = 0; i < w; i++) D[at(i)] = 0; }
     // Isian itu diratakan ke atas dan bawah supaya tidak jadi garis-garis.
     const asal = D.slice(); for (const k of isi) { let s = 0, c = 0; for (let j = -26; j <= 26; j += 2) { const q = k + j * w * 4 + 3; if (q > 0 && q < asal.length) { s += asal[q]; c++; } } D[k + 3] = s / c; }
+    // Punggung kaos berkerah: bayangan di bidang bahu memudar ke atas, bukan putus mendadak.
+    if (v === 'back' && cur.polo) for (let y = 0; y < h; y++) { const s = sm((b.y + (y + .5) / h * b.h - 5) / 7); if (s < 1) for (let i = 0; i < w; i++) D[(y * w + i) * 4 + 3] *= s; }
     x.putImageData(im, 0, 0); return light[v] = { url: c.toDataURL('image/png'), ...b };
   }
-  const ready = () => Promise.all([FOTO.tee, FOTO.polo].flatMap(f => ['body', 'rib', 'inn', 'back', 'ribb'].filter(k => f[k]).map(k => photo(f[k]).ready))).then(() => { siap = need = true; });
+  const ready = () => Promise.all([FOTO.tee, FOTO.polo].flatMap(f => ['body', 'rib', 'inn', 'back', 'ribb'].filter(k => f[k]).map(k => photo(f[k]).ready)).concat(photo(FOTO.polo.body, 'kerah').ready, photo(FOTO.polo.body, 'jalur').ready)).then(() => { siap = need = true; });
   return { flat, loaded: ready, thumb, init, build, paint, size, face, side, hit, shots, video, o, draw: () => { need = true; }, get ready() { return !!R; } };
 })();

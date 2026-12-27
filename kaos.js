@@ -91,14 +91,48 @@ function bounds(g, view) {
 
 // Karet lengan dan jalur kancing ikut warna lengan dan badan sampai diberi warna sendiri.
 const warna = st => ({ ...st.color, cuff: st.color.cuff || st.color.sleeve, plak: st.color.plak || st.color.body });
+// Pilihan kerah dan bukaan depan untuk kaos berkerah. p = panjang bukaan dari leher (cm), warna = nama bagian di pilihan warna.
+const KERAH = { lipat: 'Kerah polo', berdiri: 'Kerah shanghai' };
+const BUKAAN = {
+  kancing2: { nama: '2 kancing', p: 14.6, warna: 'Kancing', y: [1.5, 7.6] }, kancing3: { nama: '3 kancing', p: 14.6, warna: 'Kancing', y: [1.5, 6, 10.5] },
+  dalam: { nama: 'Kancing dalam', p: 14.6, warna: 'Bukaan' }, zip: { nama: 'Resleting', p: 15, warna: 'Resleting' },
+  belah: { nama: 'Belahan V', p: 9.6, warna: 'Belahan' }, polos: { nama: 'Tanpa bukaan', p: 0 }
+};
+const BELAH = 1.05; // setengah lebar belahan V di garis leher, cm
+const namaKerah = st => st.neck === 'polo' ? `${KERAH[st.kerah]}, ${BUKAAN[st.buka].nama.toLowerCase()}` : { o: 'O-neck', v: 'V-neck' }[st.neck];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const lum = h => { const [r, g, b] = rgb(h); return (r * .299 + g * .587 + b * .114) / 255; };
 const shade = (h, k) => '#' + rgb(h).map(v => Math.round(Math.max(0, Math.min(255, k < 0 ? v * (1 + k) : v + (255 - v) * k))).toString(16).padStart(2, '0')).join('');
 
+// Bukaan depan sebagai daftar bentuk dalam cm. Dipakai bersama oleh model 3D, gambar datar, dan ikon pilihan.
+// lubang = bagian yang bolong; bay = bayangan lembut di bawah bentuk.
+function bukaan(st) {
+  const b = BUKAAN[st.buka], out = []; if (st.neck !== 'polo' || !b.p) return out;
+  const c = warna(st).plak, dk = lum(c) < .42, y0 = geo(st).neck, y1 = y0 + b.p, a = y0 - 6, garis = shade(c, dk ? .24 : -.16), tepi = shade(c, dk ? .14 : -.3), lapis = `M-1.65 ${a}H1.65V${n(y1)}H-1.65Z`;
+  const jahit = d => out.push({ d, stroke: garis, w: .1, dash: '.36 .18' }), bulat = (y, r, x = 0) => P`M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+  if (st.buka === 'belah') {
+    const yb = y0 + 8.5, s = y => BELAH * (yb - y) / 8.5, v = P`M${-s(a)} ${a}L0 ${yb}L${s(a)} ${a}`;
+    out.push({ d: P`M${-s(a) - 1.1} ${a}L-1.1 ${yb}V${y1}H1.1V${yb}L${s(a) + 1.1} ${a}Z`, fill: c, stroke: tepi, w: .08, bay: 1 });
+    jahit(P`M${-s(a) - .85} ${a}L-.85 ${yb}V${y1 - .25}H.85V${yb}L${s(a) + .85} ${a}`); jahit(P`M-.85 ${yb + .25}H.85`);
+    out.push({ d: v + 'Z', fill: shade(st.color.body, -.45), lubang: 1 }, { d: v, stroke: tepi, w: .16 }); return out;
+  }
+  if (st.buka === 'zip') {
+    const lg = '#c3c7ca', gl = '#7c8388', ys = y0 + 1.2;
+    jahit(P`M-1.5 ${a}V${y1}H1.5V${a}`); out.push({ d: P`M-.8 ${a}H.8V${y1 - .7}H-.8Z`, fill: c, stroke: tepi, w: .08, bay: 1 }, { d: P`M0 ${a}V${y1 - 1.1}`, stroke: gl, w: .52 }, { d: P`M0 ${a}V${y1 - 1.1}`, stroke: lg, w: .46, dash: '.14 .1' }, { d: P`M0 ${a}V${y1 - 1.1}`, stroke: gl, w: .05 });
+    out.push({ d: P`M-.32 ${y1 - 1.3}H.32V${y1 - .95}H-.32Z`, fill: lg, stroke: gl, w: .06 }, { d: P`M-.42 ${ys}Q0 ${ys - .3} .42 ${ys}L.34 ${ys + 1}Q0 ${ys + 1.2} -.34 ${ys + 1}Z`, fill: lg, stroke: gl, w: .07, bay: 1 }, { d: P`M-.2 ${ys + .5}H.2L.27 ${ys + 2.3}Q0 ${ys + 2.65} -.27 ${ys + 2.3}Z`, fill: '#d9dcde', stroke: gl, w: .07, bay: 1 }); return out;
+  }
+  out.push({ d: lapis, fill: c, bay: 1 }, { d: lapis, stroke: tepi, w: .07 });
+  if (st.buka === 'dalam') { jahit(P`M-1.1 ${a}V${y1 - 1.9}H1.65`); jahit(P`M-1.4 ${y1 - .3}H1.4`); out.push({ d: P`M1.65 ${a}V${y1 - 1.9}`, stroke: tepi, w: .16 }); return out; }
+  jahit(P`M-1.4 ${a}V${y1 - .3}H1.4V${a}`); jahit(P`M-1.4 ${y1 - 1.9}H1.4`);
+  for (const q of b.y) { const y = y0 + q; out.push({ d: bulat(y, .56), fill: dk ? shade(c, .16) : '#fbfaf7', bay: 1 }, { d: bulat(y, .4), stroke: 'rgba(0,0,0,.28)', w: .08 }); for (const [i, j] of [[-.13, -.13], [.13, -.13], [-.13, .13], [.13, .13]]) out.push({ d: bulat(y + j, .06, i), fill: 'rgba(0,0,0,.55)' }); }
+  return out;
+}
+const bukaanSvg = st => bukaan(st).map(q => `<path d="${q.d}" fill="${q.fill || 'none'}"${q.stroke ? ` stroke="${q.stroke}" stroke-width="${q.w}"` : ''}${q.dash ? ` stroke-dasharray="${q.dash}"` : ''}/>`).join('');
+
 // Mengembalikan lapisan SVG: base (di bawah desain) dan over (bayangan, kerah, jahitan; di atas desain).
 // cahaya: bayangan kain dari foto dalam bentuk pola datar {url, x, y, w, h}; tanpa itu dipakai lipatan gambar.
 function garment(st, view, uid, cahaya) {
-  const g = geo(st), { body, sleeve, rib, cuff, plak } = warna(st);
+  const g = geo(st), { body, sleeve, rib, cuff } = warna(st), tegak = st.neck === 'polo' && st.kerah === 'berdiri';
   const L = g.L, h = g.W / 2, back = view === 'back';
   const dark = c => lum(c) < .42;
   const line = c => dark(c) ? shade(c, .22) : shade(c, -.3);
@@ -114,7 +148,7 @@ function garment(st, view, uid, cahaya) {
   const edge = (d, c) => `<path d="${d}" fill="none" stroke="${shade(c, dark(c) ? .16 : -.38)}" stroke-width=".16" opacity=".75"/>`;
 
   if (isSleeve(view)) {
-    const s = sidePath(g), y0 = SHOULDER_Y, e = y0 + g.S, u = g.O / 2, flip = view === 'left' ? ' transform="scale(-1 1)"' : '';
+    const s = sidePath(g); if (tegak) s.collar = 'M-7.8 -3.9Q-.6 -2.6 6 -.9L6.6 3.7Q0 2.7 -7 .5Z'; const y0 = SHOULDER_Y, e = y0 + g.S, u = g.O / 2, flip = view === 'left' ? ' transform="scale(-1 1)"' : '';
     const end = g.long ? L + 5 : e + 14;
     defs += clip('body', s.body) + clip('sleeve', s.sleeve) +
       `<linearGradient id="${id('fd')}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${n(e + 1)}" y2="${n(end)}"><stop stop-color="#fff"/><stop offset="1" stop-color="${g.long ? '#fff' : '#000'}"/></linearGradient><mask id="${id('mk')}" maskUnits="userSpaceOnUse" x="-60" y="-10" width="120" height="${n(L + 30)}"><rect x="-60" y="-10" width="120" height="${n(L + 30)}" fill="${url('fd')}"/></mask>`;
@@ -135,7 +169,7 @@ function garment(st, view, uid, cahaya) {
   defs += clip('bodyc', bd) + clip('sl', sl.d) + clip('sr', sr.d);
   const inner = g.type === 'v' ? P`M-8.4 -.6C-7.4 3.4 -3.6 ${g.neck - 6.6} 0 ${g.neck - 2.6}C3.6 ${g.neck - 6.6} 7.4 3.4 8.4 -.6` : P`M-8.4 -.6C-8 ${g.neck * .52} -4.6 ${g.neck - 2.1} 0 ${g.neck - 2.1}C4.6 ${g.neck - 2.1} 8 ${g.neck * .52} 8.4 -.6`;
   base = `<path d="${sl.d}" fill="${sleeve}"/><path d="${sr.d}" fill="${sleeve}"/>`;
-  if (!back) base += `<path d="M-10.4 .4Q0 3.4 10.4 .4L9 ${g.neck}H-9Z" fill="${shade(body, -.32)}"/><path d="M-8.4 -.6Q0 2 8.4 -.6L10.4 .4Q0 4.6 -10.4 .4Z" fill="${shade(rib, -.22)}"/><rect x="-1.5" y="3.6" width="3" height="2" rx=".2" fill="${dark(body) ? '#c9c9c6' : '#fff'}" opacity=".85"/>`;
+  if (!back) base += `<path d="M-10.4 .4Q0 3.4 10.4 .4L9 ${g.neck}H-9Z" fill="${shade(body, -.32)}"/><path d="${tegak ? 'M-8.6 -2.7Q0 -1.2 8.6 -2.7' : 'M-8.4 -.6Q0 2 8.4 -.6'}L10.4 .4Q0 4.6 -10.4 .4Z" fill="${shade(rib, -.22)}"/><rect x="-1.5" y="3.6" width="3" height="2" rx=".2" fill="${dark(body) ? '#c9c9c6' : '#fff'}" opacity=".85"/>`;
   base += `<path d="${bd}" fill="${body}"/>`;
 
   const ah = g.ah;
@@ -164,13 +198,16 @@ function garment(st, view, uid, cahaya) {
   over += `<g clip-path="${url('bodyc')}">${cahaya ? kain(cahaya) : folds(bf, body)}${stitch(hemY(2), body)}${stitch(hemY(2.5), body)}</g>${edge(bd, body)}`;
   const nk = bd.slice(0, bd.indexOf('Q'));
   if (g.type === 'polo') {
-    if (back) {
+    if (!back) over += `<g clip-path="${url('bodyc')}">${bukaanSvg(st)}</g>`;
+    if (tegak) {
+      const e = { belah: BELAH + .15, polos: 0 }[st.buka] ?? .12, r = e ? .9 : 0;
+      const pita = back ? ['M-10.4 .4C-7.5 3.4 -4 4 0 4C4 4 7.5 3.4 10.4 .4L8.6 -2.7Q0 -.7 -8.6 -2.7Z'] : !e ? [P`M-10.4 .4C-10 ${g.neck * .7} -5.6 ${g.neck} 0 ${g.neck}C5.6 ${g.neck} 10 ${g.neck * .7} 10.4 .4L8.6 -2.7C8.2 ${g.neck * .4} 5 ${g.neck - 3.2} 0 ${g.neck - 3}C-5 ${g.neck - 3.2} -8.2 ${g.neck * .4} -8.6 -2.7Z`] : [-1, 1].map(m => P`M${m * 10.4} .4C${m * 10} ${g.neck * .7} ${m * 5.6} ${g.neck} ${m * e} ${g.neck}L${m * e} ${g.neck - 3 + r}Q${m * e} ${g.neck - 3} ${m * (e + r)} ${g.neck - 3}C${m * 5} ${g.neck - 3.2} ${m * 8.2} ${g.neck * .4} ${m * 8.6} -2.7Z`);
+      over += pita.map(c => `<path d="${c}" fill="none" stroke="#000" stroke-width=".8" opacity="${sOp(body)}" filter="${url('b1')}"/><path d="${c}" fill="${rib}"/>${edge(c, rib)}`).join('');
+    } else if (back) {
       const c = 'M-9 -1.4Q0 -2.6 9 -1.4Q11.6 1.6 11.9 5.4Q0 8.2 -11.9 5.4Q-11.6 1.6 -9 -1.4Z';
       over += `<path d="${c}" fill="none" stroke="#000" stroke-width="1" opacity="${sOp(body)}" filter="${url('b1')}"/><path d="${c}" fill="${rib}"/>${edge(c, rib)}${stitch('M-11.3 4.9Q0 7.6 11.3 4.9', rib)}`;
     } else {
       const c = m => `M${m * 8.8} -1.5Q${m * 7} 5 ${m * .5} 9.4L${m * 6} 14.2Q${m * 11.2} 8.4 ${m * 11.8} 1.4Q${m * 10.6} -.8 ${m * 8.8} -1.5Z`;
-over += `<path d="M-1.65 8.8H1.65V23.6H-1.65Z" fill="${plak}"/>${edge('M-1.65 8.8V23.6H1.65V8.8', plak)}${stitch('M-1.3 9V23.2H1.3V9M-1.3 21.6H1.3', plak)}`;
-      over += [10.5, 16.6].map(y => `<circle cx="0" cy="${y}" r=".58" fill="${dark(plak) ? shade(plak, .2) : '#fbfaf7'}" stroke="#555" stroke-width=".08"/><path d="M-.18 ${y}h.02M.16 ${y}h.02" stroke="#555" stroke-width=".18" stroke-linecap="round"/>`).join('');
       over += [-1, 1].map(m => `<path d="${c(m)}" fill="none" stroke="#000" stroke-width="1" opacity="${sOp(body)}" filter="${url('b1')}"/><path d="${c(m)}" fill="${rib}"/>${edge(c(m), rib)}`).join('');
     }
   } else {
