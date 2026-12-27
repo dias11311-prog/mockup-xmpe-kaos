@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Mockup XMPE</title>
+<meta name="claude:search" content="Aplikasi pembuat mockup kaos dengan ukuran sentimeter. Pengguna memilih warna dan model kaos, menaruh logo, teks, atau motif di dada, punggung, lengan, dan bagian bawah, menggesernya di kanvas berpenggaris, lalu mengunduh gambar mockup dan lembar spek produksi. Nama lain: t-shirt mockup, desain baju, size chart, sablon.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Caveat:wght@700&family=Graduate&family=Lobster&family=Montserrat:wght@700&family=Oswald:wght@600&family=Permanent+Marker&family=Playfair+Display:wght@700&family=Poppins:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Mockup XMPE</h1>
+  <div class="file"><label class="sr" for="name">Nama desain</label><input id="name" maxlength="60" placeholder="Nama desain" autocomplete="off"></div>
+  <div class="acts">
+    <button id="undo" title="Urungkan (Ctrl+Z)">Urungkan</button>
+    <button id="redo" title="Ulangi (Ctrl+Y)">Ulangi</button>
+    <button id="menu" aria-haspopup="dialog">Proyek</button>
+    <button id="dl" class="pri" aria-haspopup="dialog">Unduh</button>
+  </div>
+</header>
+<main>
+  <section id="stage" aria-label="Kanvas kaos">
+    <svg id="cv" tabindex="0" role="application" aria-label="Kanvas kaos. Pilih desain lalu geser dengan mouse, jari, atau tombol panah."><g id="gBase"></g><g id="gSlot"></g><g id="gArt"></g><g id="gOver"></g><g id="gUi"></g></svg>
+    <div class="zoom"><button id="zo" aria-label="Perkecil tampilan">−</button><button id="zf">Pas</button><button id="zi" aria-label="Perbesar tampilan">+</button></div>
+    <div id="views" role="group" aria-label="Pilih tampak kaos"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </section>
+  <aside aria-label="Pengaturan">
+    <div id="tabs" role="tablist"></div>
+    <div id="panel" role="tabpanel" tabindex="-1"></div>
+  </aside>
+</main>
+<input type="file" id="fImg" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" hidden aria-label="Pilih gambar">
+<input type="file" id="fPrj" accept=".json,application/json" hidden aria-label="Buka file proyek">
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<script src="logo.js"></script>
+<script src="kaos.js"></script>
+<script src="desain.js"></script>
+<script src="ekspor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
