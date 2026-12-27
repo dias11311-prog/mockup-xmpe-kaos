@@ -6,7 +6,7 @@ const Kaos3D = (() => {
 
   // Profil bahu: mendatar di puncak bahu lalu melengkung halus ke dada, jadi depan dan belakang menyambung tanpa sudut.
   // Kemiringan awal (rad) membuat leher depan lebih rendah daripada leher belakang.
-  const curve = tilt => { const N = 200, z = [0], d = [0]; for (let i = 1; i <= N; i++) { const g = tilt + (PI / 2 - tilt) * (1 - Math.pow(1 - (i - .5) / N, 3)); z.push(z[i - 1] + Math.cos(g) / N); d.push(d[i - 1] + Math.sin(g) / N); } return { z, d, N, I: z[N] }; }, PROF = curve(0), SIDE = { 1: curve(.24), '-1': curve(-.24) };
+  const curve = (tilt, pw = 3) => { const N = 200, z = [0], d = [0]; for (let i = 1; i <= N; i++) { const g = tilt + (PI / 2 - tilt) * (1 - Math.pow(1 - (i - .5) / N, pw)); z.push(z[i - 1] + Math.cos(g) / N); d.push(d[i - 1] + Math.sin(g) / N); } return { z, d, N, I: z[N] }; }, PROF = curve(0), SIDE = { 1: curve(.46, 4.2), '-1': curve(-.2, 3.4) };
   const prof = (k, q, PROF_ = PROF) => { q = clamp(q, 0, 1) * PROF.N; const i = Math.min(PROF.N - 1, Math.floor(q)); return mix(PROF_[k][i], PROF_[k][i + 1], q - i); };
 
   function model(st) {
@@ -16,20 +16,20 @@ const Kaos3D = (() => {
     const w = y => y <= SHOULDER_Y ? sh : y < ah ? arm(y) : side(y);
     const Q = y => y <= SHOULDER_Y ? sh / .6 : y < ah ? h + (sh / .6 - h) * Math.pow(1 - (y - SHOULDER_Y) / (ah - SHOULDER_Y), 1.5) : side(y);
     const ridge = s => s > NK ? .4 + (s - NK) / (sh - NK) * (SHOULDER_Y - .4) : .4 - 2.2 * (1 - (s / NK) ** 2);
-    const B = { 1: W * (over ? .285 : .295), '-1': W * (over ? .25 : .262) };
+    const B = { 1: W * (over ? .275 : .285), '-1': W * (over ? .24 : .25) };
     // Ketebalan badan per ketinggian: dada menonjol sedikit, pinggang belakang masuk.
-    const depth = (y, f) => f > 0 ? 1 + .07 * Math.exp(-(((y - ah + 1) / 9) ** 2)) - .09 * sm((y - ah) / 24) : 1 + .05 * Math.exp(-(((y - ah + 5) / 9) ** 2)) - .13 * Math.exp(-(((y - L * .62) / 13) ** 2));
+    const depth = (y, f) => f > 0 ? 1 + .07 * Math.exp(-(((y - ah + 1) / 9) ** 2)) - .13 * sm((y - ah) / 34) : 1 + .05 * Math.exp(-(((y - ah + 5) / 9) ** 2)) - .1 * Math.exp(-(((y - L * .62) / 15) ** 2)) - .07 * sm((y - ah) / 34);
     const A = lookup([...Array(170)].map((_, i) => {
       const y = i * (L + 4) / 169, LB = (B[1] + B[-1]) / 2 / PROF.I, b = LB * (depth(y, 1) + depth(y, -1)) / 2 * prof('z', Math.max(0, y - 2) / LB), q = Q(y);
       let lo = 0, hi = q; for (let k = 0; k < 24; k++) { const a = (lo + hi) / 2, p = PI / 4 * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))); p / 1 > q ? hi = a : lo = a; }
       return [y, Math.max(lo, q * .62)];
     }));
-    const segs = [[h - 1, ah + 1, h * .3, ah - 8, 1.5, .55], [h - 1, ah + 3, h * .25, ah + 5, 1.7, .5], [h - 2, ah + 7, h * .4, ah + 14, 1.8, .42], [h * .9, ah + 24, h * .3, ah + 20, 2.2, .4], [h * .8, L * .72, h * .15, L * .77, 2.6, .2]];
+    const segs = [[h + 1, ah - 1, h * .3, ah - 7, 2.4, .42], [h + 1, ah + 2, h * .32, ah + 9, 2.8, .46], [h, ah + 5, h * .5, ah + 24, 3, .44], [h + 1, L * .8, h * .3, L * .86, 2.6, .46], [h + 1, L * .7, h * .42, L * .76, 3, .32]];
     const fold = (s, y, T, f) => {
-      const k = sm((y - ah - 4) / (L - ah)), a = Math.abs(s); let d = k * (.95 * Math.sin(6 * T + .6) + .5 * Math.sin(11 * T + 2 + y * .02)) + .16 * Math.sin(3 * T + y * .16);
+      const k = sm((y - ah - 4) / (L - ah)), a = Math.abs(s); let d = k * Math.cos(T) ** 2 * (.8 * Math.sin(5 * T + .6 + y * .012) + .34 * Math.sin(9 * T + 2 + y * .03));
       segs.forEach(([x1, y1, x2, y2, wd, am], i) => {
         const yy = y + (s > 0 ? 1.4 : -.6) * (i % 2 ? 1 : -1), dx = x2 - x1, dy = y2 - y1, t = ((a - x1) * dx + (yy - y1) * dy) / (dx * dx + dy * dy); if (t <= 0 || t >= 1) return;
-        const e = (a - x1 - t * dx) * dy - (yy - y1 - t * dy) * dx, q = e / Math.hypot(dx, dy) / wd; d += am * Math.sin(PI * Math.sqrt(t)) * (Math.exp(-q * q) - .6 * Math.exp(-((q - 1.7) ** 2)));
+        const e = (a - x1 - t * dx) * dy - (yy - y1 - t * dy) * dx, q = e / Math.hypot(dx, dy) / wd; d += am * Math.sin(PI * Math.sqrt(t)) * sm((1 - t) * 3) * (Math.exp(-q * q) - .6 * Math.exp(-((q - 1.7) ** 2)));
       });
       return d;
     };
@@ -53,10 +53,10 @@ const Kaos3D = (() => {
 
   // grid: rows x cols titik [p, n?, uv]; flip membalik arah muka.
   function mesh(rows, flip) {
-    const R = rows.length, C = rows[0].length, pos = [], uv = [], nor = [], ix = [], hasN = !!rows[0][0].n;
-    for (const r of rows) for (const v of r) { pos.push(...v.p); uv.push(...(v.uv || [0, 0])); if (hasN) nor.push(...v.n); }
+    const R = rows.length, C = rows[0].length, pos = [], uv = [], nor = [], col = [], ix = [], hasN = !!rows[0][0].n;
+    for (const r of rows) for (const v of r) { pos.push(...v.p); uv.push(...(v.uv || [0, 0])); if (hasN) nor.push(...v.n); const c = 1 - (v.ao || 0); col.push(c, c, c); }
     for (let i = 0; i < R - 1; i++) for (let j = 0; j < C - 1; j++) { const a = i * C + j, b = a + 1, c = a + C, d = c + 1; flip ? ix.push(a, b, c, b, d, c) : ix.push(a, c, b, b, c, d); }
-    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.setIndex(ix);
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); o.setIndex(ix);
     if (hasN) o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); else o.computeVertexNormals(); return o;
   }
 
@@ -68,19 +68,20 @@ const Kaos3D = (() => {
   const panelBox = (g, v) => isSleeve(v) ? { x: -g.O * 1.35, y: SHOULDER_Y - .5, w: g.O * 2.7, h: g.S + 1 } : { x: -g.W / 2 - 1, y: -1, w: g.W + 2, h: g.L + 2.5 };
 
   function body(m, f) {
-    const nk = neckCurve(m, f), K = 14, cols = [], b = panelBox(m.g, 'front');
+    const nk = neckCurve(m, f), K = 14, L_ = m.L, cols = [], b = panelBox(m.g, 'front');
     for (let i = 0; i < K; i++) cols.push([mix(m.sh, m.NK, i / K), null]); cols.push(...nk); for (let i = 1; i <= K; i++) cols.push([-mix(m.NK, m.sh, i / K), null]);
     const R = 110, rows = [];
     for (let r = 0; r <= R; r++) rows.push(cols.map(([s0, yt]) => {
       const as = Math.abs(s0), top = yt ?? .4 + (as - m.NK) / (m.sh - m.NK) * (SHOULDER_Y - .4), t = Math.pow(r / R, 1.12), y = mix(top, m.L - .9 * (as / m.sh) ** 2, t), s = s0 / m.sh * m.w(y), x = f > 0 ? s : -s;
-      return { p: m.F(s, y, f), n: normalF(m, s, y, f), uv: [(x - b.x) / b.w, 1 - (y - b.y) / b.h] };
+      const edge = m.w(y) - Math.abs(s), nd = m.g.type === 'polo' && r < 24 ? .34 * Math.exp(-(((y - top) / (f > 0 && as < 9 ? 7.5 : 4)) ** 2)) : .1 * Math.exp(-(((y - top) / 1.4) ** 2)), ao = (as < m.NK + 4 ? nd : 0) + .42 * Math.exp(-((edge / 5.5) ** 2)) * sm((y - m.ah + 13) / 10) * (1 - sm((y - m.ah - 6) / 20)) + .08 * Math.exp(-(((L_ - y) / 1.2 - 2.4) ** 2) * 3);
+      return { ao, p: m.F(s, y, f), n: normalF(m, s, y, f), uv: [(x - b.x) / b.w, 1 - (y - b.y) / b.h] };
     }));
     return mesh(rows, f > 0);
   }
 
   function sleeve(m, sg) { // sg = 1 sisi +X (lengan kiri pemakai)
     const { S, O, long } = m.g, view = sg > 0 ? 'left' : 'right', bx = panelBox(m.g, view), T = m.F(sg * m.sh, SHOULDER_Y, 1), ang = (long ? 69 : m.st.fit === 'oversize' ? 60 : 62) * PI / 180;
-    const dir = [sg * Math.cos(ang), -Math.sin(ang), 0], up = [sg * Math.sin(ang), Math.cos(ang), 0], per = O / PI, r1 = per * .97, r2 = per * 1.05;
+    const dir = [sg * Math.cos(ang), -Math.sin(ang), 0], up = [sg * Math.sin(ang), Math.cos(ang), 0], per = O / PI, r1 = per * 1.06, r2 = per * .93;
     const C = add(add(T, dir, S), up, -r1); if (long) C[2] += 7;
     const cap = clamp(S - (long ? 45 : 9), 8, 16), root = O * 1.22, fw = long ? unit([dir[0], dir[1], .28]) : dir;
     // Titik lubang lengan disebar rata menurut panjang busur supaya desain di lengan tidak tertarik.
@@ -88,13 +89,13 @@ const Kaos3D = (() => {
     const total = hole.at(-1)[0], holeY = lookup(hole);
     const P = (t, ph, f) => {
       const y = holeY(ph * total), R = m.F(sg * m.w(y), y, f), rg = add(add(C, up, r1 * Math.cos(PI * ph)), [0, 0, 1], f * r2 * Math.sin(PI * ph));
-      const len = Math.hypot(...sub(rg, R)), k = (1 + Math.cos(PI * ph)) / 2, d0 = unit([sg * mix(.62, .93, k), mix(-.78, -.37, k), f * -.12 * Math.sin(PI * ph)]), t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2;
+      const len = Math.hypot(...sub(rg, R)), k = (1 + Math.cos(PI * ph)) / 2, d0 = unit([sg * mix(.62, .9, k), mix(-.78, -.43, k), f * -.12 * Math.sin(PI * ph)]), t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2;
       const p = [0, 1, 2].map(i => h1 * R[i] + h2 * d0[i] * len * .95 + h3 * rg[i] + h4 * fw[i] * len * .95);
-      const v = t * S, q = Math.sin(PI * ph) * f, e = sm(t * 5) * (1 - .5 * sm(t * 6 - 5)) * (long ? .3 * Math.sin(v * .75 + q * 2.4) * sm((v - 14) / 12) + .24 * Math.sin(v * 1.3 + q * 3) * sm((v - 38) / 8) : .32 * Math.cos(ph * 9) * Math.sin(v * .22 + q + 1) * t + .22 * Math.sin(v * .5 + q * 3));
-      const rad = unit(add([up[0] * Math.cos(PI * ph), up[1] * Math.cos(PI * ph), 0], [0, 0, 1], f * Math.sin(PI * ph))); return add(p, rad, e + sm(t * 5) * sm((1 - t) * 2) * .75);
+      const v = t * S, q = Math.sin(PI * ph) * f, e = sm(t * 5) * (1 - .5 * sm(t * 6 - 5)) * (long ? .3 * Math.sin(v * .75 + q * 2.4) * sm((v - 14) / 12) + .24 * Math.sin(v * 1.3 + q * 3) * sm((v - 38) / 8) : .22 * Math.cos(ph * 9) * Math.sin(v * .22 + q + 1) * t + .16 * Math.sin(v * .4 + q * 3));
+      const rad = unit(add([up[0] * Math.cos(PI * ph), up[1] * Math.cos(PI * ph), 0], [0, 0, 1], f * Math.sin(PI * ph))); return add(p, rad, e + sm(t * 2.4) * sm((1 - t) * 1.8) * .75);
     };
     const NR = long ? 90 : 44, NC = 30, rows = [], full = a => { const ph = Math.abs(a), f = a >= 0 ? 1 : -1; return [ph, f]; };
-    for (let r = 0; r <= NR; r++) { const row = []; for (let c = -NC; c <= NC; c++) { const a = c / NC, [ph, f] = full(a), t = r / NR, y = SHOULDER_Y + mix(cap * (1 - Math.cos(PI * ph)) / 2, S, t), u = a * mix(root, O, sm(t * 1.1)) * -sg; row.push({ p: P(t, ph, f), uv: [(u - bx.x) / bx.w, 1 - (y - bx.y) / bx.h] }); } rows.push(row); }
+    for (let r = 0; r <= NR; r++) { const row = []; for (let c = -NC; c <= NC; c++) { const a = c / NC, [ph, f] = full(a), t = r / NR, y = SHOULDER_Y + mix(cap * (1 - Math.cos(PI * ph)) / 2, S, t), u = a * mix(root, O, sm(t * 1.1)) * -sg; row.push({ ao: .46 * sm((ph - .4) / .5) * (1 - .4 * t), p: P(t, ph, f), uv: [(u - bx.x) / bx.w, 1 - (y - bx.y) / bx.h] }); } rows.push(row); }
     const G = mesh(rows, sg > 0), n = G.attributes.normal, w = 2 * NC + 1;
     for (let r = 0; r <= NR; r++) { const a = r * w, b = a + w - 1, v = unit([n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)]); n.setXYZ(a, ...v); n.setXYZ(b, ...v); }
     return { G, view };
@@ -118,11 +119,11 @@ const Kaos3D = (() => {
       for (let i = H; i >= 0; i--) pts.push([fr[i][0], fr[i][1], 1, i / H]); for (let i = 1; i <= H; i++) pts.push([bk[i][0], bk[i][1], -1, i / H]);
       let len = 0, last; const rows = pts.map(([s, y, f, t], i) => {
         const front = f > 0 ? t : 0, tip = front ** 6;
-        const base = m.F(sg * s, y, f), n = normalF(m, sg * s, y + .8, f), ln = f > 0 ? mix(4.4, 6.2, front ** 3) : 4.4;
-        const a = f > 0 ? PI / 2 * front ** 1.3 : PI / 2 * t, ox = f > 0 ? Math.cos(a) * ln + tip * 4.6 : Math.cos(a) * ln, oy = f > 0 ? Math.sin(a) * ln * .9 + Math.cos(a) * 1.9 : Math.sin(a) * ln + Math.cos(a) * 1.9;
-        const end = m.F(sg * (s + ox), y + oy, f, .75), c = [0, base[1], -1.5], inw = unit([c[0] - base[0], 0, c[2] - base[2]]), up = mix(2.9, .7, front ** 3), top = add(add(base, [0, 1, 0], up), inw, mix(.5, .1, front));
-        const mid = add([0, 1, 2].map(z => mix(top[z], end[z], .45)), n, .75), pr = [add(base, inw, .25), [0, 1, 2].map(z => mix(base[z] + inw[z] * .5, top[z], .6)), add(top, inw, .25), add(top, [0, 1, 0], .28), add(top, inw, -.45), mid, [0, 1, 2].map(z => mix(mid[z], end[z], .62)), end, add(end, n, -.35)];
-        if (last) len += Math.hypot(...sub(base, last)); last = base; return pr.map((p, q) => ({ p, uv: [len / 1.1, q / 8] }));
+        const base = m.F(sg * s, y, f), n = normalF(m, sg * s, y + .8, f), ln = f > 0 ? mix(2.7, 5.6, front ** 2) : 2.7;
+        const a = f > 0 ? PI / 2 * front ** 1.3 : PI / 2 * t, ox = f > 0 ? Math.cos(a) * ln + tip * 3.4 : Math.cos(a) * ln, oy = f > 0 ? Math.sin(a) * ln * .9 + Math.cos(a) * 1.9 : Math.sin(a) * ln + Math.cos(a) * 1.9;
+        const end = m.F(sg * (s + ox), y + oy, f, .75), c = [0, base[1], -1.5], inw = unit([c[0] - base[0], 0, c[2] - base[2]]), up = mix(3.5, .9, front ** 2.4), top = add(add(base, [0, 1, 0], up), inw, mix(.5, .1, front));
+        const mid = add([0, 1, 2].map(z => mix(top[z], end[z], .45)), n, .75), pr = [add(base, inw, .25), [0, 1, 2].map(z => mix(base[z] + inw[z] * .5, top[z], .6)), add(top, inw, .25), add(top, [0, 1, 0], .28), add(top, inw, -.45), mid, [0, 1, 2].map(z => mix(mid[z], end[z], .62)), end, add(end, n, -.35)], sweep = new THREE.CatmullRomCurve3(pr.map(q => new THREE.Vector3(...q)), false, 'centripetal').getPoints(24).map(q => q.toArray());
+        if (last) len += Math.hypot(...sub(base, last)); last = base; return sweep.map((p, q) => ({ p, uv: [len / 3, q / 8] }));
       });
       out.push(mesh(rows, sg > 0));
     }
@@ -134,28 +135,28 @@ const Kaos3D = (() => {
   const o = { yaw: -.45, pitch: .1, zoom: 1, ty: -.45, tp: .1, tz: 1, auto: false, pad: 0, shift: .55 };
   function bump(draw, n = 128) { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
   function init(canvas) {
-    cv = canvas; R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.VSMShadowMap;
+    cv = canvas; R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, 10, 900); rig = new THREE.Group(); scene.add(rig);
-    const key = new THREE.DirectionalLight('#fffdfa', 2.15); key.position.set(-84, 82, 80); key.castShadow = true; key.shadow.mapSize.set(768, 768); Object.assign(key.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 10, far: 300 }); key.shadow.bias = -.0012; key.shadow.normalBias = .5; key.shadow.radius = 9; key.shadow.blurSamples = 8;
+    const key = new THREE.DirectionalLight('#fffdfa', 1.95); key.position.set(-62, 74, 92);
     const fill = new THREE.DirectionalLight('#eef4ff', .4); fill.position.set(90, 10, 60); const rim = new THREE.DirectionalLight('#ffffff', .9); rim.position.set(50, 60, -90); rig.add(key, fill, rim, key.target, fill.target, rim.target);
-    scene.add(new THREE.HemisphereLight('#ffffff', '#a5a19c', 1.2));
+    scene.add(new THREE.HemisphereLight('#ffffff', '#8f8a84', 1.25));
     M.knit = bump((x, n) => { x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); for (let i = 0; i < n; i += 8) for (let j = 0; j < n; j += 8) { x.strokeStyle = `rgba(255,255,255,${.4 + Math.random() * .3})`; x.lineWidth = 2; x.beginPath(); x.moveTo(i + 1, j); x.lineTo(i + 4, j + 6); x.lineTo(i + 7, j); x.stroke(); } });
     M.ribs = bump((x, n) => { for (let i = 0; i < 4; i++) { const g = x.createLinearGradient(i * n / 4, 0, (i + 1) * n / 4, 0); g.addColorStop(0, '#222'); g.addColorStop(.5, '#fff'); g.addColorStop(1, '#222'); x.fillStyle = g; x.fillRect(i * n / 4, 0, n / 4, n); } });
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 4, 128, 128, 126); g.addColorStop(0, 'rgba(20,26,30,.42)'); g.addColorStop(.5, 'rgba(20,26,30,.16)'); g.addColorStop(1, 'rgba(20,26,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
     shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); shadow.rotation.x = -PI / 2; scene.add(shadow);
     requestAnimationFrame(loop);
   }
-  const cloth = p => new THREE.MeshStandardMaterial({ roughness: .92, metalness: 0, ...p });
-  function part(G, mat, back) { const a = new THREE.Mesh(G, mat); a.castShadow = a.receiveShadow = true; root.add(a); if (back) { const b = new THREE.Mesh(G, back); b.receiveShadow = true; root.add(b); } return a; }
+  const cloth = p => new THREE.MeshStandardMaterial({ roughness: .92, metalness: 0, vertexColors: true, ...p });
+  function part(G, mat, back) { const a = new THREE.Mesh(G, mat); root.add(a); if (back) { const b = new THREE.Mesh(G, back); root.add(b); } return a; }
   function build(st) {
     stRef = st; const k = JSON.stringify([st.neck, st.fit, st.long, st.sizes[st.fit][st.size]]);
     if (k !== key) {
       key = k; if (root) { scene.remove(root); root.traverse(q => { q.geometry?.dispose(); q.material?.dispose(); }); } root = new THREE.Group(); scene.add(root);
       cur = model(st); const g = cur.g; M.panels = {}; for (const t of Object.values(tex)) t.t.dispose(); tex = {};
-      M.inB = cloth({ side: THREE.BackSide }); M.inS = cloth({ side: THREE.BackSide }); M.rib = cloth({ side: THREE.DoubleSide, bumpMap: g.type === 'polo' ? null : M.ribs, bumpScale: 2.5 });
+      M.inB = cloth({ side: THREE.BackSide }); M.inS = cloth({ side: THREE.BackSide }); M.rib = cloth({ side: THREE.DoubleSide, bumpMap: g.type === 'polo' ? M.knit : M.ribs, bumpScale: g.type === 'polo' ? .5 : .9 });
       const add1 = (G, v, back) => { const b = panelBox(g, v), kn = M.knit.clone(); kn.repeat.set(b.w / 3, b.h / 3); kn.needsUpdate = true; const mt = cloth({ bumpMap: kn, bumpScale: .5 }); M.panels[v] = mt; const q = part(G, mt, back); q.userData.view = v; };
       add1(body(cur, 1), 'front', M.inB); add1(body(cur, -1), 'back', M.inB); for (const s of [1, -1]) { const { G, view } = sleeve(cur, s); add1(G, view, M.inS); }
-      if (g.type === 'polo') { polo(cur).forEach(G => part(G, M.rib)); const bm = cloth({ color: '#f4f2ec', roughness: .4 }), bg = new THREE.CylinderGeometry(.58, .58, .28, 24); for (const y of [15, 20.2]) { const b = part(bg, bm), p = cur.F(0, y, 1, .2), n = normalF(cur, 0, y, 1); b.position.set(...p); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n)); } } else rib(cur).forEach(G => part(G, M.rib));
+      if (g.type === 'polo') { polo(cur).forEach(G => part(G, M.rib)); const bm = cloth({ color: '#f4f2ec', roughness: .4, vertexColors: false }), bg = new THREE.CylinderGeometry(.58, .58, .28, 24); for (const y of [15, 20.2]) { const b = part(bg, bm), p = cur.F(0, y, 1, .2), n = normalF(cur, 0, y, 1); b.position.set(...p); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n)); } } else rib(cur).forEach(G => part(G, M.rib));
       const lb = [4.6, 6.6].map(y => [1.6, -1.6].map(s => ({ p: cur.F(s, y, -1, -.35) }))); part(mesh(lb), cloth({ color: '#f3f1ec', side: THREE.DoubleSide }));
       shadow.position.y = -g.L / 2 - 5; shadow.scale.set(g.W * 1.35, g.W * .85, 1);
     }
@@ -177,7 +178,7 @@ const Kaos3D = (() => {
         x.save(); x.translate(q.cx, q.y + q.h / 2); x.rotate((e.rot || 0) * PI / 180); x.imageSmoothingQuality = 'high'; x.drawImage(bm.canvas, -w / 2, -q.h / 2, w, q.h); x.restore();
       }
       x.strokeStyle = ln; x.lineWidth = .11; x.setLineDash([.4, .2]);
-      const hem = isSleeve(v) ? SHOULDER_Y + g.S : g.L; for (const d of [1.9, 2.4]) { x.beginPath(); for (let i = -20; i <= 20; i++) x.lineTo(i / 20 * b.w / 2, hem - d - (isSleeve(v) ? 0 : .9 * (i / 20) ** 2)); x.stroke(); }
+      const hem = isSleeve(v) ? SHOULDER_Y + g.S : g.L; x.save(); x.setLineDash([]); x.lineWidth = .22; x.globalAlpha = .3; x.beginPath(); for (let i = -20; i <= 20; i++) x.lineTo(i / 20 * b.w / 2, hem - 2.35 - (isSleeve(v) ? 0 : .9 * (i / 20) ** 2)); x.stroke(); x.restore(); for (const d of [2.1]) { x.beginPath(); for (let i = -20; i <= 20; i++) x.lineTo(i / 20 * b.w / 2, hem - d - (isSleeve(v) ? 0 : .9 * (i / 20) ** 2)); x.stroke(); }
       if (g.type === 'polo' && v === 'front') { x.setLineDash([]); x.lineWidth = .16; x.strokeRect(-1.6, 6, 3.2, 18); x.setLineDash([.4, .2]); x.lineWidth = .1; x.strokeRect(-1.25, 6, 2.5, 17.6); }
       x.setLineDash([]);
       if (mark && mark.view === v) {

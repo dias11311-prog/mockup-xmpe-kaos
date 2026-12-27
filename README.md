@@ -3,6 +3,7 @@
 Aplikasi web untuk membuat mockup kaos 3D yang bisa diputar 360 derajat, dengan ukuran sentimeter. Tanpa server dan tanpa proses build: buka `index.html` atau aktifkan GitHub Pages.
 
 - Kaos 3D: putar, zoom, dan geser desain langsung di permukaannya
+- Kaos biasa (O-neck, V-neck) atau berkerah lewat satu tombol, potongan slim, reguler, dan oversize
 - Mode ukur dengan penggaris: depan, belakang, lengan kanan, lengan kiri
 - Gambar, teks, logo, dan motif bisa digeser, diubah ukurannya, dan diputar
 - Ukuran S sampai 3XL yang bisa diedit, plus jumlah pesanan

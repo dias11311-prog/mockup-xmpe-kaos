@@ -6,8 +6,8 @@ const COLORS = [['Putih', '#ffffff'], ['Putih tulang', '#efe9dc'], ['Abu misty',
 const TEKNIK = ['', 'DTF', 'Plastisol', 'Rubber', 'Polyflex', 'Bordir', 'Sublimasi'];
 
 const logoEl = () => ({ type: 'image', name: 'Logo XMPE', src: LOGO_XMPE, sid: 'xmpe', px: 1400, logo: true, nobg: false, tint: lum(st.color.body) > .55 ? '#17252b' : '', tintMode: 'putih', ar: 1400 / 648 });
-const blank = () => ({ v: 1, name: '', neck: 'o', fit: 'reguler', long: false, color: { body: '#ffffff', sleeve: '#ffffff', rib: '#ffffff' }, size: 'L', sizes: structuredClone(SIZE_DEFAULT), qty: {}, bahan: '', note: '', els: [] });
-let st = blank(), view = 'front', sel = null, slot = 'dada-tengah', tab = 'desain', target = 'all', zoom = 1, pan = [0, 0], adding = '';
+const blank = () => ({ v: 1, name: '', neck: 'o', fit: 'slim', long: false, color: { body: '#ffffff', sleeve: '#ffffff', rib: '#ffffff' }, size: 'L', sizes: structuredClone(SIZE_DEFAULT), qty: {}, bahan: '', note: '', els: [] });
+let st = blank(), view = 'front', sel = null, slot = 'dada-tengah', tab = 'kaos', leher = 'o', target = 'all', zoom = 1, pan = [0, 0], adding = '';
 let past = [], future = [], last, mode = '3d', has3d = true;
 const wide = matchMedia('(min-width:1100px)');
 
@@ -47,7 +47,7 @@ addEventListener('visibilitychange', () => { if (document.hidden && last) { clea
 function clean(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.els)) throw new Error('Bukan file proyek Mockup XMPE');
   const b = blank(), hex = (v, f) => /^#[0-9a-f]{6}$/i.test(v) ? v : f, num = (v, f) => Number.isFinite(+v) && v !== '' && v !== null ? +v : f, str = (v, m) => String(v ?? '').slice(0, m);
-  const o = { ...b, name: str(d.name, 60), neck: ['o', 'v', 'polo'].includes(d.neck) ? d.neck : 'o', fit: d.fit === 'oversize' ? 'oversize' : 'reguler', long: !!d.long, size: SIZE_KEYS.includes(d.size) ? d.size : 'L', bahan: str(d.bahan, 120), note: str(d.note, 600) };
+  const o = { ...b, name: str(d.name, 60), neck: ['o', 'v', 'polo'].includes(d.neck) ? d.neck : 'o', fit: Object.hasOwn(SIZE_DEFAULT, d.fit) ? d.fit : 'reguler', long: !!d.long, size: SIZE_KEYS.includes(d.size) ? d.size : 'L', bahan: str(d.bahan, 120), note: str(d.note, 600) };
   for (const k in b.color) o.color[k] = hex(d.color?.[k], b.color[k]);
   for (const f in b.sizes) for (const k of SIZE_KEYS) for (const q in b.sizes[f][k]) o.sizes[f][k][q] = clamp(num(d.sizes?.[f]?.[k]?.[q], b.sizes[f][k][q]), 5, 130);
   for (const k of SIZE_KEYS) { const q = Math.floor(num(d.qty?.[k], 0)); if (q > 0) o.qty[k] = q; }
@@ -199,11 +199,13 @@ const swatch = (attr, v) => `<div class="sw">${COLORS.map(([l, h]) => `<button $
 
 function kaosHtml() {
   const col = target === 'all' ? st.color.body : st.color[target];
-  return `<h2>Warna</h2>${`<div class="row seg" style="margin-bottom:12px">${[['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', 'Kerah']].map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>`}${swatch('data-col', col)}
+  const polo = st.neck === 'polo'; if (!polo) leher = st.neck;
+  return `<button class="tgl" role="switch" aria-checked="${polo}" data-kerah="1">${neckIcon('polo')}<span>Kaos berkerah<small>${polo ? 'Aktif: polo dengan kancing' : 'Mati: kaos biasa tanpa kerah'}</small></span><i aria-hidden="true"></i></button>
+      ${polo ? '' : `<h2>Bentuk leher</h2>${seg('neck', st.neck, [['o', neckIcon('o') + 'O-neck'], ['v', neckIcon('v') + 'V-neck']])}`}
+      <h2>Warna</h2>${`<div class="row seg" style="margin-bottom:12px">${[['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', polo ? 'Kerah' : 'Leher']].map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>`}${swatch('data-col', col)}
       <label class="f" style="margin-top:14px"><span>Warna lain</span><input type="color" id="i-col" value="${col}"></label>
-      <h2>Kerah</h2>${seg('neck', st.neck, [['o', neckIcon('o') + 'O-neck'], ['v', neckIcon('v') + 'V-neck'], ['polo', neckIcon('polo') + 'Polo']])}
       <h2>Lengan</h2>${seg('long', st.long, [['false', 'Pendek'], ['true', 'Panjang']])}
-      <h2>Potongan</h2>${seg('fit', st.fit, [['reguler', 'Reguler'], ['oversize', 'Oversize']])}
+      <h2>Potongan</h2>${seg('fit', st.fit, [['slim', 'Slim'], ['reguler', 'Reguler'], ['oversize', 'Oversize']])}
       <h2>Ukuran di layar</h2>${seg('size', st.size, SIZE_KEYS.map(k => [k, k]))}<p class="hint" style="margin-top:10px">${sizeLine()}</p>`;
 }
 
@@ -323,6 +325,7 @@ main.addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset, e = cur();
   if (d.target) { target = d.target; panel(); }
   else if ('col' in d) { setCol(d.hex); commit(); all(); }
+  else if (d.kerah) { st.neck = st.neck === 'polo' ? leher : 'polo'; commit(); all(); $('[data-kerah]').focus(); }
   else if (d.set) { st[d.set] = d.set === 'long' ? d.val === 'true' : d.val; commit(); all(); $(`[data-set="${d.set}"][data-val="${d.val}"]`)?.focus(); }
   else if (d.s) { slot = d.s; panel(); ui(); $(`[data-s="${d.s}"]`).focus(); }
   else if (d.add) pick(d.add);
@@ -461,7 +464,7 @@ c3.addEventListener('pointerup', end3); c3.addEventListener('pointercancel', end
 c3.addEventListener('wheel', ev => { ev.preventDefault(); setZoom(Kaos3D.o.tz * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
 c3.addEventListener('keydown', ev => { if (cur()) return; const d = { ArrowLeft: -.3, ArrowRight: .3 }[ev.key]; if (d) { ev.preventDefault(); spin(false); Kaos3D.o.ty += d; } });
 wide.addEventListener('change', () => { panel(); ui(); });
-try { Kaos3D.init(c3); new ResizeObserver(() => { const small = innerWidth <= 860 || innerHeight <= 500; Kaos3D.o.pad = small ? .3 : .2; Kaos3D.o.shift = small ? -.06 : .55; Kaos3D.size(); }).observe(c3); } catch { has3d = false; toast('Perangkat ini tidak mendukung tampilan 3D, jadi memakai tampilan datar.'); }
+try { Kaos3D.init(c3); new ResizeObserver(() => { const small = innerWidth <= 860 || innerHeight <= 500; Kaos3D.o.pad = small ? .3 : .2; Kaos3D.o.shift = small ? -.06 : .08; Kaos3D.size(); }).observe(c3); } catch { has3d = false; toast('Perangkat ini tidak mendukung tampilan 3D, jadi memakai tampilan datar.'); }
 $('#load').remove(); setMode('3d');
 new ResizeObserver(() => { layout(); ui(); }).observe(cv);
 base(); thumbs(); panel(); btns();
@@ -471,6 +474,7 @@ base(); thumbs(); panel(); btns();
   // Contoh bawaan versi lama (motif rumah) dikosongkan; aslinya tetap bisa diambil lewat Urungkan.
   const old = 'dada-kiri,depan-penuh,belakang-penuh,punggung-atas,left-tengah';
   if (st.name === 'Contoh kaos kantor' && st.els.map(e => e.slot).join() === old) { commit(); st = blank(); }
+  if (d && !d.sizes?.slim && !st.els.length && st.fit === 'reguler') st.fit = 'slim';
   $('#name').value = st.name; commit(); all();
 })();
 }

@@ -4,6 +4,11 @@ const SIZE_KEYS = ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
 // w lebar dada (ketiak ke ketiak), l panjang badan, s panjang lengan pendek, o bukaan lengan pendek (rebah),
 // ls panjang lengan panjang, lo bukaan manset
 const SIZE_DEFAULT = {
+  slim: {
+    S: { w: 43, l: 65, s: 19, o: 15, ls: 56, lo: 8.5 }, M: { w: 46, l: 68, s: 20, o: 16, ls: 57, lo: 8.5 },
+    L: { w: 49, l: 71, s: 21, o: 16.5, ls: 58, lo: 9 }, XL: { w: 52, l: 73, s: 22, o: 17.5, ls: 59, lo: 9.5 },
+    XXL: { w: 55, l: 75, s: 23, o: 18.5, ls: 60, lo: 9.5 }, '3XL': { w: 58, l: 78, s: 24, o: 19.5, ls: 61, lo: 10 }
+  },
   reguler: {
     S: { w: 47, l: 66, s: 20, o: 16, ls: 56, lo: 9 }, M: { w: 50, l: 69, s: 21, o: 17, ls: 57, lo: 9 },
     L: { w: 53, l: 72, s: 22, o: 18, ls: 58, lo: 9.5 }, XL: { w: 56, l: 74, s: 23, o: 19, ls: 59, lo: 10 },
@@ -20,7 +25,7 @@ const SHOULDER_Y = 4.5;
 function geo(st, size = st.size) {
   const z = st.sizes[st.fit][size], over = st.fit === 'oversize';
   const W = z.w, L = z.l, S = st.long ? z.ls : z.s, O = st.long ? z.lo : z.o;
-  const sh = W * (over ? .97 : .87) / 2, ah = SHOULDER_Y + W * .39;
+  const sh = W * (over ? .97 : st.fit === 'slim' ? .89 : .87) / 2, ah = SHOULDER_Y + W * .39;
   const a = (st.long ? 66 : over ? 47 : 42) * Math.PI / 180;
   const neck = st.neck === 'v' ? 17 : st.neck === 'polo' ? 9 : 10.5;
   return { W, L, S, O, sh, ah, cos: Math.cos(a), sin: Math.sin(a), neck, backNeck: st.neck === 'polo' ? 4 : 3, long: st.long, type: st.neck };
