@@ -12,17 +12,19 @@ const Kaos3D = (() => {
   function model(st) {
     const polo = st.neck === 'polo', src = polo ? FOTO.polo : FOTO.tee, q = src.g, g = geo(st), [cx, cy] = q.c, ppc = q.ppc, H = src.h, WW = src.w;
     const k = [g.W / W0, g.L / L0, g.W / W0];
-    const aL = table(q.armL, 1, H), aR = table(q.armR, 1, H), bL = table(q.sideL, 1, H), bR = table(q.sideR, 1, H), yL = q.armL.at(-1)[1], yR = q.armR.at(-1)[1], tip = Math.max(q.armL[0][1], q.armR[0][1]), arm = (yL + yR) / 2;
+    const aL = table(q.armL, 1, H), aR = table(q.armR, 1, H), bL = table(q.sideL, 1, H), bR = table(q.sideR, 1, H), yL = q.armL.at(-1)[1], yR = q.armR.at(-1)[1], tip = Math.max(q.armL[0][1], q.armR[0][1]), arm = (yL + yR) / 2, hemRef = q.hem[0][1];
     const xl = y => y < yL ? aL(y) : bL(y), xr = y => y < yR ? aR(y) : bR(y), xc = y => (xl(y) + xr(y)) / 2, hw = y => (xr(y) - xl(y)) / 2;
     // Ketebalan badan dipilih supaya kelilingnya pas dengan lebar kaos rebah.
     const B = [], a0 = hw(arm) / ppc; for (let y = 0; y <= H; y += 10) { const a = hw(Math.max(y, arm)) / ppc; let lo = 5, hi = 17; for (let i = 0; i < 20; i++) { const b = (lo + hi) / 2; PI / 2 * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))) > W0 * (1 + .6 * (a / a0 - 1)) ? hi = b : lo = b; } B.push(lo); }
     const thick = y => { const i = clamp(y / 10, 0, B.length - 1.01), j = Math.floor(i); return mix(B[j], B[j + 1], i - j); };
     const nl = q.shL.at(-1), nr = q.shR.at(-1), nc = (nl[0] + nr[0]) / 2, nh = (nr[0] - nl[0]) / 2, sl = table(q.shL, 0, WW), sr = table(q.shR, 0, WW);
     const ridge = (x, back) => x < nl[0] ? sl(x) : x > nr[0] ? sr(x) : mix(nl[1], nr[1], (x - nl[0]) / (2 * nh)) - (back && polo ? 60 : 0) * Math.max(0, 1 - ((x - nc) / nh) ** 2);
+    // Badan orang di dalam kaos: dada dan tulang belikat menonjol, pinggang sedikit masuk.
+    const tubuh = (y, f) => { const t = (y - arm) / (hemRef - arm), b = (c, w) => Math.exp(-(((t - c) / w) ** 2)); return f > 0 ? 1.03 + .06 * b(-.05, .3) - .05 * b(.6, .3) : .97 + .1 * b(-.15, .3) - .1 * b(.5, .28); };
     const depth = (x, y, f, rx = x) => {
       const e = clamp((y - ridge(rx, f < 0)) / ppc / 18, 0, 1), c = Math.sqrt(1 - (1 - e) ** 2), rise = f > 0 ? .5 * c + .5 * Math.sin(PI / 2 * e) : c, Y = Math.max(y, tip), u = (x - xc(Y)) / hw(Y);
-      const kap = Y >= arm ? 1 : 1 - .24 * Math.pow(1 - (Y - tip) / (arm - tip), 1.4);
-      return f * thick(Y) * (f > 0 ? 1.03 : .97) * rise * Math.sqrt(Math.max(0, 1 - (u * kap) ** 2));
+      const kap = Y >= arm ? 1 : 1 - .36 * Math.pow(1 - (Y - tip) / (arm - tip), .75);
+      return f * thick(Y) * tubuh(Y, f) * rise * Math.sqrt(Math.max(0, 1 - (u * kap) ** 2));
     };
     const P = (x, y, z) => { const s = (JARAK - z) / JARAK / ppc; return [(x - cx) * s, (cy - y) * s, z]; };
     const back = polo ? p => { const s = ppc * JARAK / (JARAK + p[2]); return [src.cb[0] - p[0] * s, src.cb[1] - p[1] * s]; } : null;
@@ -54,29 +56,31 @@ const Kaos3D = (() => {
     const E = m.polo && f > 0 ? q.E : null;
     // Tinggi di pola dibaca dari profil garis tengah, supaya baris desain tetap lurus mendatar.
     const mid = [], mx = m.xc(hemS), my = f > 0 ? hem(mx) : m.cy + (hemS - m.cy) * JARAK / (JARAK - m.depth(mx, hemS, -1)); for (let i = 0, d = 0; i <= 160; i++) { const y = mix(low, my, i / 160), p = m.V(m.nc, y, m.depth(m.nc, y, f)).p; if (i) d += len(sub(p, mid[i - 1].p)); mid.push({ p, d }); }
-    const flatY = y => { if (y < low) return nd - (low - y) * (low > hi + 4 ? (nd - .4) / (low - hi) : 1 / m.ppc); const i = clamp((y - low) / (my - low) * 160, 0, 159.99), j = Math.floor(i); return mix(nd, g.L, mix(mid[j].d, mid[j + 1].d, i - j) / mid[160].d); };
+    const flatY = y => { if (y < low) return nd - (low - y) * (low > hi + 4 ? (nd - .4) / (low - hi) : 1 / m.ppc); if (y > my) return g.L + (y - my) / m.ppc * m.k[1]; const i = clamp((y - low) / (my - low) * 160, 0, 159.99), j = Math.floor(i); return mix(nd, g.L, mix(mid[j].d, mid[j + 1].d, i - j) / mid[160].d); };
     cols.forEach(([x0, y0], c) => {
       const Y0 = Math.max(y0, m.tip), u = c === 0 ? -1 : c === cols.length - 1 ? 1 : (x0 - m.xc(Y0)) / m.hw(Y0), col = []; let yb = hemS;
       const xe = m.xc(hemS) + u * m.hw(hemS); if (f > 0) yb = hem(xe); else { const z = m.depth(xe, hemS, -1); yb = m.cy + (hemS - m.cy) * JARAK / (JARAK - z); }
       for (let r = 0; r <= RR; r++) {
         const y = mix(y0, yb, Math.pow(r / RR, 1.15)), Y = Math.max(y, m.tip), x = r ? m.xc(Y) + u * m.hw(Y) : x0, z = Math.abs(u) === 1 && y >= m.arm ? 0 : m.depth(x, y, f);
         let ao = 0; if (E) { let n = 1e9; for (const e of E) n = Math.min(n, Math.hypot(e[0] - x, e[1] - y)); ao = .2 * Math.exp(-((n / 15) ** 2)); }
+        const tl = m.st.long ? .75 : .42, h = (y - m.arm) / (hemS - m.arm); ao *= sm(z / 3); if (ao < .01) ao = -.2 * sm((h + .35) / .3) * (1 - sm((h - tl + .3) / .4));
         const v = m.V(x, y, z, { ao }); v.x = x; v.y = y; col.push(v);
       }
       for (const v of col) {
         let s = 0, pz = m.depth(m.xc(Math.max(v.y, m.tip)), v.y, f, v.x), x1 = m.xc(Math.max(v.y, m.tip)), n = 22; const w = v.x - x1; for (let i = 1; i <= n; i++) { const z = m.depth(x1 + w * Math.sin(PI / 2 * i / n), v.y, f, v.x), dx = w * (Math.sin(PI / 2 * i / n) - Math.sin(PI / 2 * (i - 1) / n)) / m.ppc; s += Math.hypot(dx * (JARAK - z) / JARAK, z - pz); pz = z; }
-        s *= m.k[0] * Math.sign(w) * f; const y = flatY(v.y); v.uv = [(s - b.x) / b.w, 1 - (y - b.y) / b.h];
+        s *= m.k[0] * Math.sign(w) * f; const y = flatY(v.y); v.cm = [s, y]; v.uv = [(s - b.x) / b.w, 1 - (y - b.y) / b.h];
       }
       grid.push(col);
     });
+    (m.hemPts ||= {})[f > 0 ? 'front' : 'back'] = grid.map(c => c.at(-1).cm).sort((a, b) => a[0] - b[0]);
     return mesh(grid[0].map((_, r) => grid.map(c => c[r])), f < 0, 'side');
   }
 
   function sleeve(m, sg) { // sg = 1: lengan kiri pemakai, di kanan foto
     const { g, q } = m, s = sg > 0 ? 'R' : 'L', view = sg > 0 ? 'left' : 'right', bx = panelBox(g, view), O = along(q['out' + s]), I = along(q['in' + s]), A = along(q['arm' + s]), C = along(q['cuf' + s]);
-    const at = (t, c) => { const o = O(t), i = I(t); return [mix(i[0], o[0], c), mix(i[1], o[1], c)]; }, O1 = O(1), I1 = I(1), ax = Math.hypot(O1[0] - I1[0], O1[1] - I1[1]) / 2 / m.ppc, rh = clamp(2 * 16.5 / PI - ax, 4.6, 7);
+    const at = (t, c) => { const o = O(t), i = I(t); return [mix(i[0], o[0], c), mix(i[1], o[1], c)]; }, O1 = O(1), I1 = I(1), ax = Math.hypot(O1[0] - I1[0], O1[1] - I1[1]) / 2 / m.ppc, rh = 7.6;
     const short = (t, ph, f) => {
-      const ca = (1 + Math.cos(PI * ph)) / 2, sn = Math.sin(PI * ph), p = at(t, ca), p0 = at(0, ca), a = A(ph), w = (1 - t) ** 2, z0 = 7.4, rz = mix(z0, rh, sm(t * 1.2)); let z = f * rz * sn;
+      const ca = (1 + Math.cos(PI * ph)) / 2, sn = Math.sin(PI * ph), p = at(t, ca), p0 = at(0, ca), a = A(ph), w = (1 - t) ** 2, z0 = 9.4, rz = mix(z0, rh, sm(t * 1.1)); let z = f * rz * sn + .8 * t;
       p[0] += w * (a[0] - p0[0]); p[1] += w * (a[1] - p0[1]); z += w * (m.depth(a[0], a[1], f) * (ph > .999 ? 0 : 1) - f * z0 * sn);
       if (f > 0) { const c = C(1 - ca), h = at(1, ca); p[0] += (c[0] - h[0]) * t * t; p[1] += (c[1] - h[1]) * t * t; }
       return [p[0], p[1], z];
@@ -86,7 +90,7 @@ const Kaos3D = (() => {
       if (!g.long) { const p = short(t, ph, f), e = (ratio - 1) * S0 * m.ppc * t * t; return [p[0] + dir[0] * e, p[1] + dir[1] * e, p[2]]; }
       const T = t * ratio; if (T <= .7) return short(T, ph, f);
       const h = (T - .7) / (ratio - .7), p7 = short(.7, ph, f), c7 = at(.7, .5), L = (T - .7) * S0 * m.ppc, tw = sm(h * 1.1), r7 = Math.hypot(at(.7, 1)[0] - at(.7, 0)[0], at(.7, 1)[1] - at(.7, 0)[1]) / 2, ca = Math.cos(PI * ph), sn = Math.sin(PI * ph);
-      const crease = 1 + .035 * Math.sin(T * 14 + ph * 3 * f) * sm(h * 4) * (1 - sm(h * 6 - 5)), rx = mix(r7, wr / 2 * m.ppc * 1.06, tw) * crease, bl = sm(h * 5), cxx = c7[0] + dir[0] * L - sg * 34 * h * h, cyy = c7[1] + dir[1] * L, X = cxx + nrm[0] * rx * ca, Y = cyy + nrm[1] * rx * ca, Z = f * mix(rh + .6, wr / 2 * .94, tw) * sn * crease + 5 * h * h;
+      const crease = 1 + .016 * Math.sin(T * 14 + ph * 3 * f) * sm(h * 4) * (1 - sm(h * 6 - 5)), rx = mix(r7, wr / 2 * m.ppc * 1.06, tw) * crease, bl = sm(h * 5), cxx = c7[0] + dir[0] * L - sg * 34 * h * h, cyy = c7[1] + dir[1] * L, X = cxx + nrm[0] * rx * ca, Y = cyy + nrm[1] * rx * ca, Z = f * mix(rh + .4, wr / 2 * 1.12, tw) * sn * crease + 5 * h * h;
       return [mix(p7[0] + dir[0] * L, X, bl), mix(p7[1] + dir[1] * L, Y, bl), mix(p7[2], Z, bl)];
     };
     const NR = g.long ? 100 : 54, NC = 34, rows = [], tp = m.V(...O(0), 0).p, turun = p => { const w = m.V(p[0], p[1], p[2]).p; return (w[0] - tp[0]) * dir[0] / m.k[0] * m.k[1] + (tp[1] - w[1]) * dir[1]; }, cuff = m.st.cuff ? 1 - 2.3 / g.S : 9;
@@ -94,7 +98,7 @@ const Kaos3D = (() => {
       const row = [], t = Math.max(0, r - 1) / (NR - 1); for (let c = -NC; c <= NC; c++) {
         const a = c / NC, ph = Math.abs(a), f = a >= 0 ? 1 : -1, p = P(t, ph, f); let ts = t; if (g.long) { const T = t * ratio; ts = T < .55 ? T : .55 + (T - .55) / (ratio - .55) * .45; }
         const l = g.long ? short(ts, ph, f) : p; const cs = .05 * sm((t - cuff) / .035); if (cs) { const o = P(t, 0, 1), i = P(t, 1, 1); p[0] = mix(p[0], (o[0] + i[0]) / 2, cs); p[1] = mix(p[1], (o[1] + i[1]) / 2, cs); p[2] *= 1 - cs; }
-        if (!r) { p[0] -= sg * 7; p[1] += 3; p[2] *= .95; } else if (r === 1) { p[0] -= sg * 2.5; p[2] *= 1.01; }
+        if (!r) { p[0] -= sg * 7; p[1] += 3; p[2] *= .95; } else if (r === 1) { p[0] -= sg * 1.5; p[1] -= 1; }
         const v = m.V(p[0], p[1], p[2]), lv = m.V(l[0], l[1], l[2]); v.F = lv.F; v.B = lv.B; v.ao = .1 * sm((ph - .75) * 4) * (1 - t);
         const y = SHOULDER_Y + turun(p) + t * t * (g.S - turun(P(1, ph, f))); v.yy = y; row.push(v);
       }
@@ -106,8 +110,14 @@ const Kaos3D = (() => {
   }
 
   function rib(m) {
-    const v = m.st.neck === 'v', N = 72, out = [], prof = [[0, -.05], [.03, .16], [.14, .26], [.5, .3], [.86, .26], [.97, .12], [1, -.1], [.97, -.4], [.7, -.55]];
-    const a = along(neckPts(m, 1)), b = along(v ? V_IN : m.q.inner), rows = prof.map(([t, e]) => [...Array(N + 1)].map((_, i) => { const p = a(i / N), q = b(i / N), x = mix(p[0], q[0], t), y = mix(p[1], q[1], t), edge = Math.sin(PI * i / N); return m.V(x, y, m.depth(x, y, 1) + e * mix(.2, 1, edge), { ao: v ? .12 * (t === 0) + .1 * (t > .96) : 0 }); }));
+    const v = m.st.neck === 'v', N = 72, out = [], prof = [[-.14, -.16], [0, -.05], [.03, .16], [.14, .26], [.5, .3], [.86, .26], [.97, .12], [1, -.1], [.97, -.4], [.7, -.55]];
+    const a = along(neckPts(m, 1)), b = along(v ? V_IN : m.q.inner), c0 = along(m.q.rimSeam), d0 = along(m.q.rimTop), X = 7;
+    // Rib depan diteruskan sedikit melewati bahu ke belakang, jadi cincin leher tidak terputus.
+    const rows = prof.map(([t, e]) => [...Array(N + 1 + 2 * X)].map((_, k) => {
+      const i = k - X, past = i < 0 ? -i : i > N ? i - N : 0, side = i < N / 2 ? -1 : 1, g = side < 0 ? past / N : 1 - past / N, p = past ? c0(g) : a(i / N), q = past ? d0(g) : b(i / N), x = mix(p[0], q[0], t), y = mix(p[1], q[1], t);
+      const zb = past ? m.depth(p[0], p[1], -1) : m.depth(p[0], p[1], 1) * mix(1, .81, t), dz = past ? -sm(past / 9) : sm(Math.min(i, N - i) / 12), dx = side * Math.sqrt(1 - dz * dz), E = (e < -.1 ? -.1 + (e + .1) * Math.max(0, dz) : e) * (past ? 1.25 - .9 * past / X : mix(.85, 1, sm(Math.min(i, N - i) / 12)));
+      return m.V(x + dx * E * m.ppc, y, zb + dz * E, { ao: v ? .12 * (t <= 0) + .1 * (t > .96) : 0 });
+    }));
     out.push(mesh(rows, true));
     const c = along(m.q.rimSeam), d = along(m.q.rimTop), pb = [[0, -.05], [.05, -.25], [.5, -.35], [.95, -.25], [1, 0], [.95, .22], [.5, .28], [0, .2]];
     out.push(mesh(pb.map(([t, e]) => [...Array(N + 1)].map((_, i) => { const p = c(i / N), q = d(i / N), z = m.depth(p[0], p[1], -1); return m.V(mix(p[0], q[0], t), mix(p[1], q[1], t), z + (z < -1 ? .5 * t : 0) + e * Math.sin(PI * i / N), { ao: e < 0 ? .04 : 0 }); })), false));
@@ -121,7 +131,7 @@ const Kaos3D = (() => {
       E.push([e[0], e[1] + [0, 0, 0, 0, 0, 9, 19, 16, 15][h], h < 5 ? m.depth(e[0], e[1], 1) + .55 : ze[h]]); const inn = [[k[0] + 3 * sd, k[1] + 5, zf - 1], [k[0] + 4 * sd, k[1] + 7, zf - 1], [k[0] + 4 * sd, k[1] + 9, zf - 1], [k[0] + 4 * sd, k[1] + 12, zf - .9], [k[0] + 5 * sd, 132, .5], [k[0] + 5 * sd, 138, -1.6], [k[0] + 3 * sd, 141, -3.4], [k[0], 143, -4.8], [k[0], 144, -5.2]][h]; Nn.push(inn);
     }
     const S = 96, k = cat(K, S), e = cat(E, S), nn = cat(Nn, S), cols = k.map((p, i) => {
-      const E_ = e[i], N_ = nn[i], o = [(p[0] - m.nc) / m.ppc, p[2] + .5], l = Math.hypot(...o) || 1, ox = o[0] / l * m.ppc, oz = o[1] / l, at = (t, b) => [mix(p[0], E_[0], t) + ox * b, mix(p[1], E_[1], t), mix(p[2], E_[2], t) + oz * b].map((v, j, q) => j === 2 && v < -3 && q[1] > m.ridge(q[0], true) ? Math.min(v, m.depth(q[0], q[1], -1) - .5) : v);
+      const E_ = e[i], N_ = nn[i], o = [(p[0] - m.nc) / m.ppc, p[2] + .5], l = Math.hypot(...o) || 1, ox = o[0] / l * m.ppc, oz = o[1] / l, at = (t, b) => [mix(p[0], E_[0], t) + ox * b, mix(p[1], E_[1], t), mix(p[2], E_[2], t) + oz * b].map((v, j, q) => j < 2 || q[1] <= m.ridge(q[0], v < 0) ? v : mix(v, v < 0 ? Math.min(v, m.depth(q[0], q[1], -1) - .5) : Math.max(v, m.depth(q[0], q[1], 1) + .4), sm((Math.abs(v) - .3) / 3)));
       return cat([N_, [mix(N_[0], p[0], .55), mix(N_[1], p[1], .55), mix(N_[2], p[2], .55)], [p[0] - ox * .12, p[1] + 3, p[2] - oz * .12], p, at(.06, .3), at(.3, .5), at(.62, .4), at(.95, .1), at(1, 0), [E_[0] - ox * .15, E_[1] - 2, at(1, 0)[2] - oz * .3]], 34);
     });
     return mesh(cols[0].map((_, r) => cols.map((c, i) => m.V(c[r][0], c[r][1], c[r][2], { ao: r > 31 ? .14 : 0 }))), true);
@@ -135,8 +145,8 @@ const Kaos3D = (() => {
   const FRAG = `precision highp float; varying vec2 vU, vF, vB; varying vec3 vN; varying float vA; uniform sampler2D map, tF, tB; uniform vec4 cF, cB; uniform vec3 color; uniform bool useMap, flat2, inside; uniform float gain;
     float pick(sampler2D t, vec2 p, vec4 c){ vec2 u = (p - c.xy) / c.zw; return texture2D(t, vec2(u.x, 1. - u.y)).r; }
     float soft(sampler2D t, vec2 p, vec4 c){ float d = c.z * .02, s = 0.; for (int i = -2; i <= 2; i++) s += pick(t, p + vec2(d * float(i), d * 1.7), c) + pick(t, p + vec2(d * float(i), -d * 1.7), c); return s / 10.; }
-    void main(){ vec3 n = normalize(vN); if (inside) n = -n; float syn = .5 * (soft(tF, vF, cF) + soft(tB, vB, cB)) + .05 * max(n.y, -.6), w = smoothstep(.08, .5, abs(n.z)); float ph = n.z > 0. ? pick(tF, vF, cF) : pick(tB, vB, cB);
-      float L = (inside ? mix(syn * .82, ph, smoothstep(0., .5, n.z)) : mix(syn, ph, w)) * (1. - vA); if (flat2) { gl_FragColor = vec4(1., 0., 0., clamp(1. - L / .9, 0., 1.)); return; }
+    void main(){ vec3 n = normalize(vN); if (inside) n = -n; float syn = .5 * (soft(tF, vF, cF) + soft(tB, vB, cB)) + .05 * max(n.y, -.6), w = smoothstep(.08, .5, abs(n.z)); syn *= (.92 + .08 * abs(n.x)) * (1. + min(vA, 0.)); float ph = n.z > 0. ? pick(tF, vF, cF) : pick(tB, vB, cB);
+      float L = (inside ? mix(syn * .82, ph, smoothstep(0., .5, n.z)) : mix(syn, ph, w)) * (1. - max(vA, 0.)); if (flat2) { gl_FragColor = vec4(1., 0., 0., clamp(1. - L / .9, 0., 1.)); return; }
       vec3 c = useMap ? texture2D(map, vU).rgb : color; float y = dot(c, vec3(.299, .587, .114)); gl_FragColor = vec4(c * L * gain + (1. - y) * .13 * smoothstep(.55, 1., L), 1.); }`;
   const photos = {};
   function photo(url) { if (!photos[url]) { const t = photos[url] = new THREE.Texture(), i = new Image(); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.ready = new Promise(ok => { i.onload = () => { t.image = i; t.needsUpdate = true; need = true; ok(); }; i.src = url; }); } return photos[url]; }
@@ -159,7 +169,7 @@ const Kaos3D = (() => {
     if (k !== key) {
       key = k; if (root) { scene.remove(root); root.traverse(q => { q.geometry?.dispose(); q.material?.dispose(); }); } root = new THREE.Group(); scene.add(root);
       cur = model(st); const g = cur.g; M.panels = {}; for (const t of Object.values(tex)) t.t.dispose(); tex = {};
-      M.inB = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true } }); M.inS = kain(cur, 'body', { side: THREE.BackSide, u: { inside: true, gain: .82 } }); M.rib = kain(cur, 'rib', { side: THREE.DoubleSide }); M.ribB = kain(cur, 'inn', { side: THREE.DoubleSide });
+      M.inB = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true } }); M.inS = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true, gain: .82 } }); M.rib = kain(cur, 'rib', { side: THREE.DoubleSide }); M.ribB = kain(cur, 'inn', { side: THREE.DoubleSide });
       const add = (G, v, back) => { const mt = kain(cur, 'body', { u: { useMap: true } }); M.panels[v] = mt; const q = part(G, mt, back); q.userData.view = v; };
       add(body(cur, 1), 'front', M.inB); add(body(cur, -1), 'back', M.inB); for (const s of [1, -1]) { const { G, view } = sleeve(cur, s); add(G, view, M.inS); }
       if (cur.polo) part(collar(cur), M.rib); else rib(cur).forEach((G, i) => part(G, i ? M.ribB : M.rib));
@@ -177,7 +187,7 @@ const Kaos3D = (() => {
       const x = T.c.getContext('2d'), base = isSleeve(v) ? st.color.sleeve : st.color.body, ln = lum(base) < .42 ? shade(base, .28) : shade(base, -.24);
       x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = base; x.fillRect(0, 0, W, H); x.setTransform(pp, 0, 0, pp, -b.x * pp, -b.y * pp);
       for (const e of st.els) {
-        if (e.view !== v) continue; const q = box(e, g), w = e.full ? (isSleeve(v) ? g.O * 2 + 2 : q.w) : q.w, bm = bitmap(w === e.w ? e : { ...e, w });
+        if (e.view !== v) continue; const q = box(e, g), w = e.full ? (isSleeve(v) ? g.O * 2.7 : q.w) : q.w, bm = bitmap(w === e.w ? e : { ...e, w });
         if (!bm.ready) { if (!bm.w3 && !bm.error) { bm.w3 = 1; bm.p.then(() => { bm.w3 = 0; paint(stRef, M.mark, v); }); } continue; }
         x.save(); x.translate(q.cx, q.y + q.h / 2); x.rotate((e.rot || 0) * PI / 180); x.imageSmoothingQuality = 'high'; x.drawImage(bm.canvas, -w / 2, -q.h / 2, w, q.h); x.restore();
       }
@@ -185,7 +195,7 @@ const Kaos3D = (() => {
       if (isSleeve(v) && st.cuff) {
         const top = hem - (g.long ? 5 : 2.3), c = warna(st).cuff; x.fillStyle = c; x.fillRect(b.x, top, b.w, 9); x.strokeStyle = shade(c, lum(c) < .42 ? .2 : -.16); x.lineWidth = .09; x.globalAlpha = .55; x.beginPath(); for (let i = b.x; i < b.x + b.w; i += .32) { x.moveTo(i, top + .15); x.lineTo(i, hem + 1); } x.stroke();
         x.globalAlpha = .7; x.strokeStyle = shade(c, -.35); x.lineWidth = .14; x.beginPath(); x.moveTo(b.x, top); x.lineTo(b.x + b.w, top); x.stroke(); x.globalAlpha = 1;
-      } else if (g.type === 'polo') { x.strokeStyle = ln; x.globalAlpha = .7; x.lineWidth = .1; x.setLineDash([.4, .2]); x.beginPath(); for (let i = -20; i <= 20; i++) x.lineTo(i / 20 * b.w / 2, isSleeve(v) ? hem - 2.1 : g.L - 2.1 - .9 * (i / 20) ** 2); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; }
+      } else if (g.type === 'polo') { x.strokeStyle = ln; x.globalAlpha = .7; x.lineWidth = .1; x.setLineDash([.4, .2]); x.beginPath(); if (isSleeve(v)) { x.moveTo(b.x, hem - 2.1); x.lineTo(b.x + b.w, hem - 2.1); } else for (const [p, q] of cur.hemPts[v]) x.lineTo(p, q - 2.1); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; }
       if (g.type === 'polo' && v === 'front') {
         const c = warna(st).plak, dk = lum(c) < .42, e = shade(c, dk ? .24 : -.14), y1 = g.neck + 14.6; x.save(); x.shadowColor = `rgba(0,0,0,${dk ? .45 : .3})`; x.shadowBlur = .4 * pp; x.fillStyle = c; x.fillRect(-1.65, 3, 3.3, y1 - 3); x.restore(); x.strokeStyle = e; x.lineWidth = .09; x.setLineDash([.36, .18]); x.strokeRect(-1.4, 3, 2.8, y1 - 3.3); x.strokeRect(-1.4, y1 - 1.9, 2.8, 1.6); x.setLineDash([]);
         for (const y of [g.neck + 1.5, g.neck + 7.6]) { const k = dk ? shade(c, .16) : '#fbfaf7'; x.save(); x.shadowColor = `rgba(0,0,0,${dk ? .6 : .4})`; x.shadowBlur = .25 * pp; x.shadowOffsetY = .08 * pp; x.fillStyle = k; x.beginPath(); x.arc(0, y, .56, 0, 7); x.fill(); x.restore(); x.strokeStyle = 'rgba(0,0,0,.28)'; x.lineWidth = .08; x.beginPath(); x.arc(0, y, .4, 0, 7); x.stroke(); x.fillStyle = 'rgba(0,0,0,.55)'; for (const [p, q] of [[-.13, -.13], [.13, -.13], [-.13, .13], [.13, .13]]) { x.beginPath(); x.arc(p, y + q, .06, 0, 7); x.fill(); } }
