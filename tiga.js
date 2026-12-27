@@ -15,15 +15,15 @@ const Kaos3D = (() => {
     const w = y => y <= SHOULDER_Y ? sh : y < ah ? arm(y) : side(y);
     const Q = y => y <= SHOULDER_Y ? sh : y < ah ? mix(sh, h, Math.sin(Math.min(1, (y - SHOULDER_Y) / (ah - SHOULDER_Y) * 1.5) * PI / 2)) : side(y);
     const ridge = s => s > NK ? .4 + (s - NK) / (sh - NK) * (SHOULDER_Y - .4) : .4 - 2.2 * (1 - (s / NK) ** 2);
-    const B = { 1: W * (over ? .225 : .235), '-1': W * (over ? .195 : .205) };
+    const B = { 1: W * (over ? .285 : .295), '-1': W * (over ? .25 : .262) };
     // Ketebalan badan per ketinggian: dada menonjol sedikit, pinggang belakang masuk.
-    const depth = (y, f) => f > 0 ? 1 - .1 * sm((y - ah) / 26) : 1 - .17 * Math.exp(-(((y - L * .62) / 13) ** 2));
+    const depth = (y, f) => f > 0 ? 1 + .07 * Math.exp(-(((y - ah + 1) / 9) ** 2)) - .09 * sm((y - ah) / 24) : 1 + .05 * Math.exp(-(((y - ah + 5) / 9) ** 2)) - .13 * Math.exp(-(((y - L * .62) / 13) ** 2));
     const A = lookup([...Array(170)].map((_, i) => {
       const y = i * (L + 4) / 169, r = clamp((y - SHOULDER_Y + 1.5) / 17, 0, 1), b = (B[1] * depth(y, 1) + B[-1] * depth(y, -1)) / 2 * prof('z', r) / PROF.I, q = Q(y);
       let lo = 0, hi = q; for (let k = 0; k < 24; k++) { const a = (lo + hi) / 2, p = PI / 4 * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))); p / 1 > q ? hi = a : lo = a; }
       return [y, Math.max(lo, q * .62)];
     }));
-    const segs = [[h - 1, ah + 1, h * .3, ah - 8, 1.5, .55], [h - 1, ah + 3, h * .25, ah + 5, 1.7, .5], [h - 2, ah + 7, h * .4, ah + 14, 1.8, .42], [h * .9, ah + 24, h * .3, ah + 20, 2.2, .4], [h * .8, L * .72, h * .15, L * .77, 2, .34]];
+    const segs = [[h - 1, ah + 1, h * .3, ah - 8, 1.5, .55], [h - 1, ah + 3, h * .25, ah + 5, 1.7, .5], [h - 2, ah + 7, h * .4, ah + 14, 1.8, .42], [h * .9, ah + 24, h * .3, ah + 20, 2.2, .4], [h * .8, L * .72, h * .15, L * .77, 2.6, .2]];
     const fold = (s, y, T, f) => {
       const k = sm((y - ah - 4) / (L - ah)), a = Math.abs(s); let d = k * (.95 * Math.sin(6 * T + .6) + .5 * Math.sin(11 * T + 2 + y * .02)) + .16 * Math.sin(3 * T + y * .16);
       segs.forEach(([x1, y1, x2, y2, wd, am], i) => {
@@ -79,15 +79,15 @@ const Kaos3D = (() => {
 
   function sleeve(m, sg) { // sg = 1 sisi +X (lengan kiri pemakai)
     const { S, O, long } = m.g, view = sg > 0 ? 'left' : 'right', bx = panelBox(m.g, view), T = m.F(sg * m.sh, SHOULDER_Y, 1), ang = (long ? 69 : m.st.fit === 'oversize' ? 54 : 52) * PI / 180;
-    const dir = [sg * Math.cos(ang), -Math.sin(ang), 0], up = [sg * Math.sin(ang), Math.cos(ang), 0], per = O / PI, r1 = per * .9, r2 = per * 1.1;
+    const dir = [sg * Math.cos(ang), -Math.sin(ang), 0], up = [sg * Math.sin(ang), Math.cos(ang), 0], per = O / PI, r1 = per * .97, r2 = per * 1.05;
     const C = add(add(T, dir, S), up, -r1); if (long) C[2] += 7;
     const cap = clamp(S - (long ? 45 : 9), 8, 16), root = O * 1.22, fw = long ? unit([dir[0], dir[1], .28]) : dir;
     const P = (t, ph, f) => {
       const y = SHOULDER_Y + (m.ah - SHOULDER_Y) * (1 - Math.cos(PI * ph)) / 2, R = m.F(sg * m.w(y), y, f), rg = add(add(C, up, r1 * Math.cos(PI * ph)), [0, 0, 1], f * r2 * Math.sin(PI * ph));
-      const len = Math.hypot(...sub(rg, R)), k = (1 + Math.cos(PI * ph)) / 2, d0 = unit([sg * mix(.75, .93, k), mix(-.65, -.36, k), f * .22 * Math.sin(PI * ph)]), t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2;
+      const len = Math.hypot(...sub(rg, R)), k = (1 + Math.cos(PI * ph)) / 2, d0 = unit([sg * mix(.7, .84, k), mix(-.7, -.54, k), f * .22 * Math.sin(PI * ph)]), t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2;
       const p = [0, 1, 2].map(i => h1 * R[i] + h2 * d0[i] * len * .95 + h3 * rg[i] + h4 * fw[i] * len * .95);
       const v = t * S, q = Math.sin(PI * ph) * f, e = sm(t * 5) * (1 - .5 * sm(t * 6 - 5)) * (long ? .3 * Math.sin(v * .75 + q * 2.4) * sm((v - 14) / 12) + .24 * Math.sin(v * 1.3 - ph * 5 + q) * sm((v - 38) / 8) : .32 * Math.sin(ph * 9 + v * .22 + q) * t + .22 * Math.sin(v * .5 + q * 3));
-      const rad = unit(add([up[0] * Math.cos(PI * ph), up[1] * Math.cos(PI * ph), 0], [0, 0, 1], f * Math.sin(PI * ph))); return add(p, rad, e + sm(t * 5) * sm((1 - t) * 2) * 1.1);
+      const rad = unit(add([up[0] * Math.cos(PI * ph), up[1] * Math.cos(PI * ph), 0], [0, 0, 1], f * Math.sin(PI * ph))); return add(p, rad, e + sm(t * 5) * sm((1 - t) * 2) * .75);
     };
     const NR = long ? 90 : 44, NC = 30, rows = [], full = a => { const ph = Math.abs(a), f = a >= 0 ? 1 : -1; return [ph, f]; };
     for (let r = 0; r <= NR; r++) { const row = []; for (let c = -NC; c <= NC; c++) { const a = c / NC, [ph, f] = full(a), t = r / NR, y = SHOULDER_Y + mix(cap * (1 - Math.cos(PI * ph)) / 2, S, t), u = a * mix(root, O, sm(t * 1.1)) * -sg; row.push({ p: P(t, ph, f), uv: [(u - bx.x) / bx.w, 1 - (y - bx.y) / bx.h] }); } rows.push(row); }
@@ -130,11 +130,11 @@ const Kaos3D = (() => {
   const o = { yaw: -.45, pitch: .1, zoom: 1, ty: -.45, tp: .1, tz: 1, auto: false, pad: 0, shift: .55 };
   function bump(draw, n = 128) { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
   function init(canvas) {
-    cv = canvas; R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+    cv = canvas; R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.VSMShadowMap;
     scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(26, 1, 10, 900); rig = new THREE.Group(); scene.add(rig);
-    const key = new THREE.DirectionalLight('#fffdfa', 1.8); key.position.set(-75, 78, 88); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 10, far: 300 }); key.shadow.bias = -.0012; key.shadow.normalBias = .5; key.shadow.radius = 5;
-    const fill = new THREE.DirectionalLight('#e8f2ff', .55); fill.position.set(90, 10, 60); const rim = new THREE.DirectionalLight('#ffffff', .9); rim.position.set(50, 60, -90); rig.add(key, fill, rim, key.target, fill.target, rim.target);
-    scene.add(new THREE.HemisphereLight('#ffffff', '#b9b4ae', 1.45));
+    const key = new THREE.DirectionalLight('#fffdfa', 2.15); key.position.set(-84, 82, 80); key.castShadow = true; key.shadow.mapSize.set(768, 768); Object.assign(key.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 10, far: 300 }); key.shadow.bias = -.0012; key.shadow.normalBias = .5; key.shadow.radius = 9; key.shadow.blurSamples = 8;
+    const fill = new THREE.DirectionalLight('#eef4ff', .4); fill.position.set(90, 10, 60); const rim = new THREE.DirectionalLight('#ffffff', .9); rim.position.set(50, 60, -90); rig.add(key, fill, rim, key.target, fill.target, rim.target);
+    scene.add(new THREE.HemisphereLight('#ffffff', '#a5a19c', 1.2));
     M.knit = bump((x, n) => { x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); for (let i = 0; i < n; i += 8) for (let j = 0; j < n; j += 8) { x.strokeStyle = `rgba(255,255,255,${.4 + Math.random() * .3})`; x.lineWidth = 2; x.beginPath(); x.moveTo(i + 1, j); x.lineTo(i + 4, j + 6); x.lineTo(i + 7, j); x.stroke(); } });
     M.ribs = bump((x, n) => { for (let i = 0; i < 4; i++) { const g = x.createLinearGradient(i * n / 4, 0, (i + 1) * n / 4, 0); g.addColorStop(0, '#222'); g.addColorStop(.5, '#fff'); g.addColorStop(1, '#222'); x.fillStyle = g; x.fillRect(i * n / 4, 0, n / 4, n); } });
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 4, 128, 128, 126); g.addColorStop(0, 'rgba(20,26,30,.42)'); g.addColorStop(.5, 'rgba(20,26,30,.16)'); g.addColorStop(1, 'rgba(20,26,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
@@ -217,5 +217,12 @@ const Kaos3D = (() => {
       return { blob: new Blob(ch, { type: type.split(';')[0] }), ext: type.includes('mp4') ? 'mp4' : 'webm' };
     } finally { scene.background = old; rec = false; size(); paint(stRef, mark); }
   }
-  return { init, build, paint, size, face, side, hit, shots, video, o, draw: () => { need = true; }, get ready() { return !!R; } };
+  // Gambar kecil tiap sisi: dirender di pojok kanvas utama lalu disalin, tanpa mengubah ukuran kanvas.
+  function thumb(v, out) {
+    if (!cur || rec) return; const pr = R.getPixelRatio(), w = out.width / pr, h = out.height / pr; if (w > cv.clientWidth || h > cv.clientHeight) return;
+    R.setViewport(0, 0, w, h); frame(YAW[v] + (v === 'front' ? -.3 : v === 'back' ? .3 : v === 'right' ? .35 : -.35), .1, 1, w / h); shadow.visible = false; R.render(scene, cam); shadow.visible = true;
+    const x = out.getContext('2d'); x.clearRect(0, 0, out.width, out.height); x.drawImage(cv, 0, cv.height - out.height, out.width, out.height, 0, 0, out.width, out.height);
+    const W = cv.clientWidth, H = cv.clientHeight; R.setViewport(0, 0, W, H); frame(o.yaw, o.pitch, o.zoom, W / H, o.pad); R.render(scene, cam);
+  }
+  return { thumb, init, build, paint, size, face, side, hit, shots, video, o, draw: () => { need = true; }, get ready() { return !!R; } };
 })();

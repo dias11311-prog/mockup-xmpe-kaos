@@ -121,7 +121,7 @@ function ui() {
   out.push(`<g pointer-events="none"><path d="M${n(vx)} ${n(vy)}h${n(vw)}v${n(Rw)}H${n(vx + Rw)}V${n(vy + vh)}H${n(vx)}Z" fill="#f6c453"/><path d="${tk}" stroke="#14252b" stroke-width="${n(px)}"/>${nums}<rect x="${n(vx)}" y="${n(vy)}" width="${n(Rw)}" height="${n(Rw)}" fill="#f6c453"/><text x="${n(vx + Rw / 2)}" y="${n(vy + 15 * px)}" font-size="${n(11 * px)}" text-anchor="middle" fill="#14252b">cm</text></g>`);
   $('#gUi').innerHTML = out.join('');
 }
-let thT; function thumbs() { clearTimeout(thT); thT = setTimeout(() => { $('#views').innerHTML = Object.entries(VIEWS).map(([v, l]) => { const p = garment(st, v, 't' + v), b = bounds(p.g, v); return `<button data-v="${v}" aria-pressed="${v === view}"><svg aria-hidden="true" viewBox="${n(b.x)} ${n(b.y)} ${n(b.w)} ${n(b.h)}"><defs>${p.defs}${flipClip(p, v, 't' + v)}</defs>${p.base}${artSvg(v, 't' + v, p.g)}${p.over}</svg>${l}</button>`; }).join(''); }, 60); }
+let thT; function thumbs() { clearTimeout(thT); thT = setTimeout(() => { $('#views').innerHTML = Object.entries(VIEWS).map(([v, l]) => { const p = garment(st, v, 't' + v), b = bounds(p.g, v); return `<button data-v="${v}" aria-pressed="${v === view}">${has3d && mode === '3d' ? '<canvas width="192" height="120" aria-hidden="true"></canvas>' + l + '</button>' : `<svg aria-hidden="true" viewBox="${n(b.x)} ${n(b.y)} ${n(b.w)} ${n(b.h)}"><defs>${p.defs}${flipClip(p, v, 't' + v)}</defs>${p.base}${artSvg(v, 't' + v, p.g)}${p.over}</svg>${l}</button>`}`; }).join(''); document.querySelectorAll('#views canvas').forEach(c => c.offsetParent && Kaos3D.thumb(c.parentElement.dataset.v, c)); }, mode === '3d' ? 300 : 90); }
 function setView(v, still) { if (mode === '3d' && !still) Kaos3D.face(v, v === 'front' ? -.22 : v === 'back' ? .22 : 0); if (v !== view) { view = v; zoom = 1; pan = [0, 0]; } if (cur()?.view !== v) sel = null; if (slotById[slot]?.view !== v) slot = SLOTS.find(s => s.view === v).id; adding = ''; base(); thumbs(); panel(); }
 
 // ---------- geser, ukur, putar ----------
@@ -430,7 +430,7 @@ const c3 = $('#c3'), pts = new Map(); let g3 = null;
 function setMode(m) {
   mode = has3d ? m : '2d'; cv.style.display = mode === '2d' ? '' : 'none'; c3.hidden = mode !== '3d'; $('#tip').hidden = mode !== '3d'; $('#spin').hidden = mode !== '3d'; $('#mode').hidden = !has3d;
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode)); zoom = 1; pan = [0, 0]; stage.classList.toggle('flat', mode === '2d');
-  if (mode === '3d') { spin(false); Kaos3D.size(); Kaos3D.face(view, view === 'front' ? -.22 : 0); } base();
+  if (mode === '3d') { spin(false); Kaos3D.size(); Kaos3D.face(view, view === 'front' ? -.22 : 0); } base(); thumbs();
 }
 function spin(on) { Kaos3D.o.auto = on; $('#spin').setAttribute('aria-pressed', on); }
 $('#mode').onclick = ev => { const b = ev.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
