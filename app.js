@@ -6,9 +6,10 @@ const COLORS = [['Putih', '#ffffff'], ['Putih tulang', '#efe9dc'], ['Abu misty',
 const TEKNIK = ['', 'DTF', 'Plastisol', 'Rubber', 'Polyflex', 'Bordir', 'Sublimasi'];
 
 const logoEl = () => ({ type: 'image', name: 'Logo XMPE', src: LOGO_XMPE, sid: 'xmpe', px: 1400, logo: true, nobg: false, tint: lum(st.color.body) > .55 ? '#17252b' : '', tintMode: 'putih', ar: 1400 / 648 });
-const blank = () => ({ v: 1, name: '', neck: 'o', fit: 'reguler', long: false, color: { body: '#1b2a49', sleeve: '#1b2a49', rib: '#1b2a49' }, size: 'L', sizes: structuredClone(SIZE_DEFAULT), qty: {}, bahan: '', note: '', els: [] });
+const blank = () => ({ v: 1, name: '', neck: 'o', fit: 'reguler', long: false, color: { body: '#ffffff', sleeve: '#ffffff', rib: '#ffffff' }, size: 'L', sizes: structuredClone(SIZE_DEFAULT), qty: {}, bahan: '', note: '', els: [] });
 let st = blank(), view = 'front', sel = null, slot = 'dada-tengah', tab = 'desain', target = 'all', zoom = 1, pan = [0, 0], adding = '';
-let past = [], future = [], last;
+let past = [], future = [], last, mode = '3d', has3d = true;
+const wide = matchMedia('(min-width:1100px)');
 
 function put(slotId, props) {
   const s = slotById[slotId], e = { id: uid(), slot: s.id, view: s.view, anchor: s.anchor, x: s.x, y: s.y, rot: 0, teknik: '', ...props };
@@ -24,7 +25,7 @@ async function textEl(p) { const e = { type: 'text', text: 'TEKS', font: 'Poppin
 const motifEl = p => ({ type: 'motif', motif: 'atap', color: '#e47f2f', color2: '#169ebb', ...p });
 
 const TPL = {
-  kantor: ['Kaos kantor', 'Logo di dada kiri, logo besar di punggung, motif atap di bawah', async () => { put('dada-kiri', logoEl()); put('depan-penuh', motifEl()); put('belakang-penuh', motifEl()); put('punggung-atas', logoEl()); put('left-tengah', await textEl({ text: 'PREMIER\nEAST' })); }],
+  kantor: ['Kaos kantor', 'Logo di dada kiri, logo besar di punggung, tulisan di lengan', async () => { put('dada-kiri', logoEl()); put('punggung-atas', logoEl()); put('left-tengah', await textEl({ text: 'PREMIER\nEAST' })); }],
   acara: ['Kaos acara', 'Tulisan besar di depan, daftar panitia di punggung', async () => { put('depan-tengah', await textEl({ text: 'FAMILY\nGATHERING', font: 'Anton' })); put('depan-bawah', await textEl({ text: 'XMPE 2027', font: 'Oswald', color: '#e47f2f' })); put('punggung-atas', await textEl({ text: 'PANITIA', font: 'Anton' })); put('right-tengah', logoEl()); }],
   minimal: ['Logo saja', 'Logo kecil di dada kiri dan tengkuk', async () => { put('dada-kiri', logoEl()); put('tengkuk', logoEl()); }],
   polos: ['Kaos polos', 'Mulai dari kosong', async () => { }]
@@ -65,10 +66,10 @@ function clean(d) {
 const cv = $('#cv'); let S = 10, vb = [0, 0, 1, 1], G = geo(st);
 const cur = () => st.els.find(e => e.id === sel);
 function layout() {
-  const r = cv.getBoundingClientRect(), small = innerWidth <= 860, b = bounds(G, view), R = 24, padB = small ? 58 : 116, w = Math.max(50, r.width - R - (small ? 60 : 70)), h = Math.max(50, r.height - R - padB);
+  const r = cv.getBoundingClientRect(), small = innerWidth <= 860, b = bounds(G, view), R = 24, padB = small ? 58 : 116, padT = small ? 56 : 44, w = Math.max(50, r.width - R - (small ? 60 : 70)), h = Math.max(50, r.height - R - padB - padT);
   S = Math.min(w / b.w, h / b.h) * zoom;
   const cx = b.x + b.w / 2 + pan[0], cy = b.y + b.h / 2 + pan[1];
-  vb = [cx - (R + w / 2) / S - (small ? 0 : 0), cy - (R + h / 2) / S, r.width / S, r.height / S];
+  vb = [cx - (R + w / 2) / S - (small ? 0 : 0), cy - (R + padT + h / 2) / S, r.width / S, r.height / S];
   cv.setAttribute('viewBox', vb.map(n).join(' '));
 }
 const artSvg = (v, id, g) => placements(st, v, g).map(({ e, m, clip }) => {
@@ -80,18 +81,22 @@ const artSvg = (v, id, g) => placements(st, v, g).map(({ e, m, clip }) => {
 }).join('');
 const flipClip = (p, v, id) => v === 'left' ? `<clipPath id="${id}flip"><path d="${p.clips.left}" transform="scale(-1 1)"/></clipPath>` : '';
 
-function base() { G = geo(st); const p = garment(st, view, 'm'); $('#gBase').innerHTML = `<defs>${p.defs}${flipClip(p, view, 'm')}</defs>${p.base}`; $('#gOver').innerHTML = `<g pointer-events="none">${p.over}</g>`; layout(); art(); }
-function art() { $('#gArt').innerHTML = artSvg(view, 'm', G); ui(); }
+function base() { G = geo(st); const p = garment(st, view, 'm'); $('#gBase').innerHTML = `<defs>${p.defs}${flipClip(p, view, 'm')}</defs>${p.base}`; $('#gOver').innerHTML = `<g pointer-events="none">${p.over}</g>`; if (has3d) Kaos3D.build(st); layout(); art(); }
+function art() { if (mode === '2d') $('#gArt').innerHTML = artSvg(view, 'm', G); ui(true); }
+// Penanda di kaos 3D: desain terpilih, atau posisi yang akan diisi.
+function mark() { const e = cur(), s = slotById[slot]; return e ? { view: e.view, box: box(e, G), rot: e.rot } : tab === 'desain' && s && !st.els.some(q => q.slot === s.id) ? { view: s.view, box: box({ ...s, type: 'motif' }, G), slot: true } : null; }
+let p3 = 0; function paint3() { if (!has3d || p3) return; p3 = requestAnimationFrame(() => { p3 = 0; if (mode === '3d') Kaos3D.paint(st, mark()); }); }
 
 let guide = [];
 function ui() {
+  if (mode === '3d') return paint3();
   const px = 1 / S, e = cur(), [vx, vy, vw, vh] = vb, r = refs(G, view), out = [], T = (s, x, y, o = '') => `<text x="${n(x)}" y="${n(y)}" font-size="${n(13 * px)}" ${o}>${esc(s)}</text>`;
   const L = (x1, y1, x2, y2, c = '#b04c04', w = 1.4, d = '') => `<path d="M${n(x1)} ${n(y1)}L${n(x2)} ${n(y2)}" stroke="${c}" stroke-width="${n(w * px)}" fill="none"${d ? ` stroke-dasharray="${n(d * px)}"` : ''}/>`;
   const tag = (s, x, y) => { const w = (s.length * 7.6 + 12) * px, h = 20 * px; x = clamp(x, vx + 26 * px + w / 2, vx + vw - w / 2 - 4 * px); y = clamp(y, vy + 36 * px, vy + vh - 12 * px); return `<rect x="${n(x - w / 2)}" y="${n(y - h / 2)}" width="${n(w)}" height="${n(h)}" rx="${n(3 * px)}" fill="#fff"/>` + T(s, x, y + 4.6 * px, 'text-anchor="middle" fill="#8a3a02"'); };
   if (isSleeve(view)) out.push(T(view === 'right' ? 'sisi depan →' : '← sisi depan', (view === 'right' ? 1 : -1) * 19, vy + 44 * px, 'text-anchor="middle" fill="#3b4a50"'));
   $('#gSlot').innerHTML = '';
   if (!e && slot && tab === 'desain') {
-    const s = slotById[slot]; if (s.view === view) { const b = box({ ...s, type: 'motif' }, G); $('#gSlot').innerHTML = `<rect data-slot="1" style="cursor:pointer" x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" fill="#e47f2f" fill-opacity=".14" stroke="#e47f2f" stroke-width="${n(2 * px)}" stroke-dasharray="${n(6 * px)} ${n(4 * px)}"/>`; }
+    const s = slotById[slot]; if (s.view === view && !st.els.some(q => q.slot === s.id)) { const b = box({ ...s, type: 'motif' }, G); $('#gSlot').innerHTML = `<rect data-slot="1" style="cursor:pointer" x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" fill="#e47f2f" fill-opacity=".14" stroke="#e47f2f" stroke-width="${n(2 * px)}" stroke-dasharray="${n(6 * px)} ${n(4 * px)}"/>`; }
   }
   for (const v of guide) out.push(v === 'c' ? L(0, r.top - 4, 0, r.bottom + 1, '#0e6e87', 1.5, 5) : L(v, vy, v, vy + vh, '#0e6e87', 1.5, 5));
   if (e && e.view === view) {
@@ -117,7 +122,7 @@ function ui() {
   $('#gUi').innerHTML = out.join('');
 }
 let thT; function thumbs() { clearTimeout(thT); thT = setTimeout(() => { $('#views').innerHTML = Object.entries(VIEWS).map(([v, l]) => { const p = garment(st, v, 't' + v), b = bounds(p.g, v); return `<button data-v="${v}" aria-pressed="${v === view}"><svg aria-hidden="true" viewBox="${n(b.x)} ${n(b.y)} ${n(b.w)} ${n(b.h)}"><defs>${p.defs}${flipClip(p, v, 't' + v)}</defs>${p.base}${artSvg(v, 't' + v, p.g)}${p.over}</svg>${l}</button>`; }).join(''); }, 60); }
-function setView(v) { if (v !== view) { view = v; zoom = 1; pan = [0, 0]; } if (cur()?.view !== v) sel = null; if (slotById[slot]?.view !== v) slot = SLOTS.find(s => s.view === v).id; adding = ''; base(); thumbs(); panel(); }
+function setView(v, still) { if (mode === '3d' && !still) Kaos3D.face(v, v === 'front' ? -.22 : v === 'back' ? .22 : 0); if (v !== view) { view = v; zoom = 1; pan = [0, 0]; } if (cur()?.view !== v) sel = null; if (slotById[slot]?.view !== v) slot = SLOTS.find(s => s.view === v).id; adding = ''; base(); thumbs(); panel(); }
 
 // ---------- geser, ukur, putar ----------
 const pt = ev => { const r = cv.getBoundingClientRect(); return [vb[0] + (ev.clientX - r.left) / S, vb[1] + (ev.clientY - r.top) / S]; };
@@ -163,10 +168,10 @@ const end = ev => {
   if (d.k === 'm' && !d.go) return; art(); thumbs(); commit(); warnBox(); list();
 };
 cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-function setZoom(z) { zoom = clamp(z, 1, 6); if (zoom === 1) pan = [0, 0]; layout(); ui(); }
+function setZoom(z) { if (mode === '3d') { Kaos3D.o.tz = clamp(z, .7, 3.2); zoom = Kaos3D.o.tz; return; } zoom = clamp(z, 1, 6); if (zoom === 1) pan = [0, 0]; layout(); ui(); }
 cv.addEventListener('wheel', ev => { ev.preventDefault(); setZoom(zoom * (ev.deltaY < 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
-$('#zi').onclick = () => { const e = cur(); if (e && zoom === 1) { const b = box(e, G), q = bounds(G, view); pan = [(b.cx - q.x - q.w / 2) * .8, (b.y + b.h / 2 - q.y - q.h / 2) * .8]; } setZoom(zoom * 1.4); };
-$('#zo').onclick = () => setZoom(zoom / 1.4); $('#zf').onclick = () => { pan = [0, 0]; setZoom(1); };
+$('#zi').onclick = () => { const e = cur(); if (mode === '2d' && e && zoom === 1) { const b = box(e, G), q = bounds(G, view); pan = [(b.cx - q.x - q.w / 2) * .8, (b.y + b.h / 2 - q.y - q.h / 2) * .8]; } setZoom(zoom * 1.4); };
+$('#zo').onclick = () => setZoom(zoom / 1.4); $('#zf').onclick = () => { if (mode === '3d') Kaos3D.face(view); pan = [0, 0]; setZoom(1); };
 let keyT;
 addEventListener('keydown', ev => {
   const typing = ev.target.matches('input,textarea,select'), mod = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
@@ -177,7 +182,7 @@ addEventListener('keydown', ev => {
   if (mod && k === 'd') { ev.preventDefault(); dup(e); }
   else if (k === 'delete' || k === 'backspace') { ev.preventDefault(); del(e.id); }
   else if (k === 'escape') { sel = null; ui(); panel(); }
-  else if (k.startsWith('arrow') && ev.target === cv) {
+  else if (k.startsWith('arrow') && (ev.target === cv || ev.target === c3)) {
     ev.preventDefault(); const q = ev.shiftKey ? 1 : .1, up = e.anchor === 'top' ? 1 : -1;
     if (k === 'arrowleft' && !e.full) e.x = r1(e.x - q); if (k === 'arrowright' && !e.full) e.x = r1(e.x + q); if (k === 'arrowup') e.y = r1(e.y - q * up); if (k === 'arrowdown') e.y = r1(e.y + q * up);
     art(); fill(); clearTimeout(keyT); keyT = setTimeout(() => { commit(); thumbs(); warnBox(); }, 350);
@@ -192,17 +197,23 @@ const num = (k, l, u = 'cm', step = .5, extra = '') => `<label class="f"><span>$
 const seg = (k, v, o) => `<div class="row seg">${o.map(([a, l]) => `<button data-set="${k}" data-val="${a}" aria-pressed="${String(v) === String(a)}">${l}</button>`).join('')}</div>`;
 const swatch = (attr, v) => `<div class="sw">${COLORS.map(([l, h]) => `<button ${attr} data-hex="${h}" style="background:${h}" title="${l}" aria-label="${l}" aria-pressed="${h === v}"></button>`).join('')}</div>`;
 
-function panel() {
-  $('#tabs').innerHTML = Object.entries(TABS).map(([k, l]) => `<button role="tab" id="t-${k}" aria-controls="panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${l}</button>`).join('');
-  const P = $('#panel'), e = cur(); P.setAttribute('aria-labelledby', 't-' + tab);
-  if (tab === 'kaos') {
-    const col = target === 'all' ? st.color.body : st.color[target];
-    P.innerHTML = `<h2>Warna</h2>${`<div class="row seg" style="margin-bottom:12px">${[['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', 'Kerah']].map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>`}${swatch('data-col', col)}
+function kaosHtml() {
+  const col = target === 'all' ? st.color.body : st.color[target];
+  return `<h2>Warna</h2>${`<div class="row seg" style="margin-bottom:12px">${[['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', 'Kerah']].map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>`}${swatch('data-col', col)}
       <label class="f" style="margin-top:14px"><span>Warna lain</span><input type="color" id="i-col" value="${col}"></label>
-      <h2>Kerah</h2>${seg('neck', st.neck, [['o', 'O-neck'], ['v', 'V-neck'], ['polo', 'Polo']])}
+      <h2>Kerah</h2>${seg('neck', st.neck, [['o', neckIcon('o') + 'O-neck'], ['v', neckIcon('v') + 'V-neck'], ['polo', neckIcon('polo') + 'Polo']])}
       <h2>Lengan</h2>${seg('long', st.long, [['false', 'Pendek'], ['true', 'Panjang']])}
       <h2>Potongan</h2>${seg('fit', st.fit, [['reguler', 'Reguler'], ['oversize', 'Oversize']])}
       <h2>Ukuran di layar</h2>${seg('size', st.size, SIZE_KEYS.map(k => [k, k]))}<p class="hint" style="margin-top:10px">${sizeLine()}</p>`;
+}
+
+function panel() {
+  if (wide.matches && tab === 'kaos') tab = 'desain';
+  $('#kaos').innerHTML = wide.matches ? kaosHtml() : '';
+  $('#tabs').innerHTML = Object.entries(TABS).filter(([k]) => !wide.matches || k !== 'kaos').map(([k, l]) => `<button role="tab" id="t-${k}" aria-controls="panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${l}</button>`).join('');
+  const P = $('#panel'), e = cur(); P.setAttribute('aria-labelledby', 't-' + tab);
+  if (tab === 'kaos') {
+    P.innerHTML = kaosHtml();
   } else if (tab === 'ukuran') {
     const L = st.long, F = [['w', 'Lebar'], ['l', 'Panjang'], [L ? 'ls' : 's', 'Lengan'], [L ? 'lo' : 'o', 'Bukaan']];
     P.innerHTML = `<h2>Ukuran kaos dan jumlah pesanan</h2><p class="hint">Angka awal adalah perkiraan rata-rata, bukan standar resmi. Ganti sesuai size chart vendor. Lebar diukur ketiak ke ketiak, panjang dari bahu sampai bawah, semuanya cm.</p>
@@ -215,6 +226,7 @@ function panel() {
       <h2>${esc(describe(e))}</h2>${content(e)}
       <h2>Ukuran dan letak</h2>
       ${e.type === 'motif' ? `<label class="chk"><input type="checkbox" id="i-full" ${e.full ? 'checked' : ''}> Selebar ${isSleeve(e.view) ? 'lengan' : 'kaos'}</label>` : ''}
+      ${e.full ? '' : '<label class="f"><span>Besar kecil</span><input type="range" id="i-size" min="2" max="45" step=".5"></label>'}
       <div class="g2">${num('w', 'Lebar', 'cm', .5, `min="1" max="100"${e.full ? ' disabled' : ''}`)}${num('h', 'Tinggi', 'cm', .5, 'min="1" max="90"')}${num('y', 'Jarak ' + anchorWord(e))}${num('x', 'Geser dari tengah', 'cm', .5, e.full ? 'disabled' : '')}</div>
       <p class="hint" id="side"></p>
       <div class="row"><button data-a="mid" ${e.full ? 'disabled' : ''}>Ke tengah</button><button data-a="flip" ${e.full ? 'disabled' : ''}>Pindah sisi</button><button data-a="anchor">Ukur dari ${e.anchor === 'top' ? 'bawah' : 'atas'}</button></div>
@@ -223,20 +235,25 @@ function panel() {
       <div class="row"><button data-a="up">Ke depan</button><button data-a="down">Ke belakang</button><button data-a="print">Unduh file cetak (PNG 300 dpi)</button></div>`;
     fill(); warnBox();
   } else {
-    P.innerHTML = `<h2>${VIEWS[view]}: pilih posisi</h2><div class="slots">${SLOTS.filter(s => s.view === view).map(s => `<button data-s="${s.id}" aria-pressed="${s.id === slot}">${s.label}<small>${s.full ? 'tinggi ' + s.h : s.w + ' × ' + s.h} cm</small></button>`).join('')}</div>
+    P.innerHTML = `<h2>${VIEWS[view]}: pilih posisi</h2><div class="slots">${SLOTS.filter(s => s.view === view).map(s => `<button data-s="${s.id}" aria-pressed="${s.id === slot}">${mini(s)}<span>${s.label}<small>${s.full ? 'tinggi ' + s.h : s.w + ' × ' + s.h} cm</small></span></button>`).join('')}</div>
       <h2>Isi dengan</h2><div class="row"><button class="pri" data-add="image">Gambar dari perangkat</button><button data-add="logo">Logo XMPE</button><button data-add="text">Teks</button><button data-add="motif" aria-expanded="${adding === 'motif'}">Motif</button></div>
       ${adding === 'motif' ? `<div class="mot" style="margin-top:12px">${motifs()}</div>` : ''}
       <h2>Desain yang terpasang</h2><div id="list"></div>`;
     drawMotifs('#e47f2f', '#169ebb'); list();
   }
 }
+const mini = s => {
+  const b = box({ ...s, type: 'motif' }, G), sl = isSleeve(s.view), p = sl ? [sidePath(G).body, sidePath(G).sleeve] : [sleevePath(G, -1).d, sleevePath(G, 1).d, bodyPath(G, s.view === 'back')], q = bounds(G, s.view);
+  return `<svg viewBox="${n(q.x)} ${n(q.y)} ${n(q.w)} ${n(q.h)}" aria-hidden="true">${p.map(d => `<path d="${d}"${sl && s.view === 'left' ? ' transform="scale(-1 1)"' : ''} class="ms"/>`).join('')}<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="1" class="mr"/></svg>`;
+};
+const neckIcon = k => `<svg viewBox="-24 -4 48 34" aria-hidden="true"><path class="ms" d="${bodyPath(geo({ ...st, neck: k, long: false }), false)}"/>${k === 'polo' ? '<path class="mc" d="M-9 -1Q-7 5 0 9L-5 15Q-12 9 -12 1ZM9 -1Q7 5 0 9L5 15Q12 9 12 1ZM0 9V24"/>' : ''}</svg>`;
 const motifs = v => Object.entries(MOTIF).map(([k, m]) => `<button data-m="${k}" aria-pressed="${k === v}"><canvas width="280" height="68" aria-hidden="true"></canvas>${m[0]}</button>`).join('');
 const drawMotifs = (a, b) => document.querySelectorAll('.mot button').forEach(q => { const c = q.querySelector('canvas'); MOTIF[q.dataset.m][1](c.getContext('2d'), 280, 68, a, b); });
 const sizeLine = () => { const z = st.sizes[st.fit][st.size]; return `Lebar ${cm(z.w)} cm, panjang ${cm(z.l)} cm, lengan ${cm(st.long ? z.ls : z.s)} cm. Angkanya bisa diubah di tab Ukuran.`; };
 const total = () => SIZE_KEYS.reduce((a, k) => a + (st.qty[k] || 0), 0) || '0';
 function list() {
   const L = $('#list'); if (!L) return;
-  L.innerHTML = st.els.length ? `<ul class="list">${st.els.map(e => `<li><button class="go" data-sel="${e.id}"><span class="th"></span><span><b>${esc(describe(e))}</b><small>${posName(e)}, ${cm(elW(e, G))} × ${cm(e.h)} cm</small></span></button><button class="del" data-del="${e.id}" aria-label="Hapus ${esc(describe(e))}">Hapus</button></li>`).join('')}</ul>` : '<p class="hint">Belum ada. Pilih posisi di atas, lalu isi dengan gambar, teks, atau motif. Gambar juga bisa ditarik langsung ke kaos.</p>';
+  L.innerHTML = st.els.length ? `<ul class="list">${st.els.map(e => `<li><button class="go" data-sel="${e.id}"><span class="th"></span><span><b>${esc(describe(e))}</b><small>${posName(e)}, ${cm(elW(e, G))} × ${cm(e.h)} cm</small></span></button><button class="del" data-del="${e.id}" aria-label="Hapus ${esc(describe(e))}">Hapus</button></li>`).join('')}</ul><button data-clear="1" style="margin-top:12px">Hapus semua desain</button>` : '<p class="hint">Kaos masih polos. Pilih posisi di atas, lalu isi dengan gambar, logo, teks, atau motif.</p>';
   L.querySelectorAll('.th').forEach((t, i) => { const e = st.els[i], b = bitmap(e.full ? { ...e, w: elW(e, G) } : e), f = () => b.url && (t.style.backgroundImage = `url(${b.url})`); b.ready ? f() : b.p.then(f); });
 }
 function content(e) {
@@ -251,13 +268,13 @@ function content(e) {
     <div class="g2"><label class="f"><span>Warna huruf</span><input type="color" id="i-c1" data-c="color" value="${e.color}"></label><label class="f"><span>Warna garis tepi</span><input type="color" id="i-c2" data-c="color2" value="${e.color2}"></label>
     <label class="f"><span>Tebal garis tepi</span><input type="range" id="i-outline" data-r="outline" min="0" max="12" value="${e.outline}"></label><label class="f"><span>Lengkung</span><input type="range" id="i-curve" data-r="curve" min="-100" max="100" step="5" value="${e.curve}"></label></div>`;
 }
-function fill() { const e = cur(); if (!e || tab !== 'desain') return; const v = { w: elW(e, G), h: e.h, x: elX(e), y: e.y, rot: e.rot }; for (const k in v) { const i = $('#i-' + k); if (i && i !== document.activeElement) i.value = r1(v[k]); } const s = $('#side'); if (s) s.textContent = e.full ? 'Lebar mengikuti ukuran kaos.' : 'Letak: ' + sideWord(e) + '.'; }
+function fill() { const e = cur(); if (!e || tab !== 'desain') return; const v = { w: elW(e, G), h: e.h, x: elX(e), y: e.y, rot: e.rot }; for (const k in v) { const i = $('#i-' + k); if (i && i !== document.activeElement) i.value = r1(v[k]); } const z = $('#i-size'); if (z && z !== document.activeElement) z.value = e.w; const s = $('#side'); if (s) s.textContent = e.full ? 'Lebar mengikuti ukuran kaos.' : 'Letak: ' + sideWord(e) + '.'; }
 function warnBox() { const w = $('#warn'), e = cur(); if (w && e) { const c = checks(e, st); w.className = c.length ? 'warn' : ''; w.innerHTML = c.map(t => `<p>${esc(t)}</p>`).join(''); } }
 function all() { base(); thumbs(); panel(); }
 
 let txt = 0;
 async function retext(e, ch) { Object.assign(e, ch); const k = ++txt, b = await bitmap(e).p; if (k !== txt && !ch.font) return; if (!b.ready) return; const cy = e.y + e.h / 2; e.ar = b.ratio; e.emw = b.emw; const max = Math.max(e.w, slotById[e.slot]?.w || 0); e.fs = Math.min(e.fs, max / b.emw); e.w = e.fs * b.emw; e.h = e.w / b.ratio; e.y = r1(cy - e.h / 2); art(); thumbs(); fill(); warnBox(); }
-function added(e) { sel = e.id; tab = 'desain'; adding = ''; if (e.view !== view) { setView(e.view); sel = e.id; } commit(); art(); thumbs(); panel(); if (innerWidth > 860) cv.focus({ preventScroll: true }); }
+function added(e) { sel = e.id; tab = 'desain'; adding = ''; if (e.view !== view) { setView(e.view); sel = e.id; } commit(); art(); thumbs(); panel(); if (innerWidth > 860) (mode === '3d' ? c3 : cv).focus({ preventScroll: true }); }
 async function pick(kind) {
   if (kind === 'image') { swap = null; $('#fImg').click(); }
   if (kind === 'logo') added(put(slot, logoEl()));
@@ -281,12 +298,16 @@ async function useImage(f) {
 }
 $('#fImg').onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) useImage(f); };
 const stage = $('#stage'); stage.addEventListener('dragover', ev => ev.preventDefault());
-stage.addEventListener('drop', async ev => { ev.preventDefault(); const f = ev.dataTransfer.files[0], p = pt(ev); if (!f) return; swap = null; sel = null; const nb = st.els.length; await useImage(f); if (st.els.length > nb) { const e = cur(), r = refs(G, view); e.slot = ''; e.anchor = 'top'; e.x = r1(p[0]); e.y = r1(p[1] - r.top - e.h / 2); last = null; past.pop(); commit(); art(); thumbs(); panel(); } });
+stage.addEventListener('drop', async ev => {
+  ev.preventDefault(); const f = ev.dataTransfer.files[0]; if (!f) return; const h = mode === '3d' ? Kaos3D.hit(ev.clientX, ev.clientY) : { view, x: pt(ev)[0], y: pt(ev)[1] };
+  swap = null; sel = null; if (h && h.view !== view) setView(h.view, true); const nb = st.els.length; await useImage(f);
+  if (h && st.els.length > nb) { const e = cur(); e.slot = ''; e.anchor = 'top'; e.x = r1(h.x); e.y = r1(h.y - refs(G, e.view).top - e.h / 2); last = past.pop() || last; commit(); art(); thumbs(); panel(); }
+});
 addEventListener('paste', ev => { const f = [...(ev.clipboardData?.files || [])][0]; if (f && !ev.target.matches('input,textarea')) { swap = null; useImage(f); } });
 
 $('#views').onclick = ev => { const b = ev.target.closest('[data-v]'); if (b) { const v = b.dataset.v; setView(v); setTimeout(() => $(`[data-v=${v}]`)?.focus({ preventScroll: true }), 80); } };
 $('#tabs').onclick = ev => { const b = ev.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; panel(); ui(); $('#panel').scrollTop = 0; $('#t-' + tab).focus(); } };
-$('#tabs').onkeydown = ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (d) { const k = Object.keys(TABS); tab = k[(k.indexOf(tab) + d + 3) % 3]; panel(); ui(); $('#t-' + tab).focus(); } };
+$('#tabs').onkeydown = ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (d) { const k = Object.keys(TABS).filter(q => !wide.matches || q !== 'kaos'); tab = k[(k.indexOf(tab) + d + k.length) % k.length]; panel(); ui(); $('#t-' + tab).focus(); } };
 // Tulisan dan logo yang masih memakai warna bawaan ikut berganti gelap atau terang mengikuti kain di bawahnya.
 const setCol = h => {
   if (target === 'all') st.color = { body: h, sleeve: h, rib: h }; else st.color[target] = h;
@@ -296,7 +317,9 @@ const setCol = h => {
     if (e.type === 'text' && ['#ffffff', '#17252b'].includes(e.color)) e.color = light ? '#17252b' : '#ffffff';
   }
 };
-$('#panel').addEventListener('click', async ev => {
+const main = $('main');
+main.addEventListener('click', async ev => {
+  if (!ev.target.closest('.panel')) return;
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset, e = cur();
   if (d.target) { target = d.target; panel(); }
   else if ('col' in d) { setCol(d.hex); commit(); all(); }
@@ -306,6 +329,7 @@ $('#panel').addEventListener('click', async ev => {
   else if (d.m) { if (e) { e.motif = d.m; commit(); art(); thumbs(); panel(); } else added(put(slot, motifEl({ motif: d.m }))); }
   else if (d.sel) { const q = st.els.find(x => x.id === d.sel); if (q.view !== view) setView(q.view); sel = q.id; ui(); panel(); $('#panel').scrollTop = 0; }
   else if (d.del) del(d.del);
+  else if (d.clear) { st.els = []; sel = null; commit(); all(); toast('Semua desain dihapus. Bisa dikembalikan lewat Urungkan.'); }
   else if (b.id === 'zreset') { st.sizes[st.fit] = structuredClone(SIZE_DEFAULT[st.fit]); commit(); all(); toast('Ukuran kembali ke angka awal.'); }
   else if (e && d.a) {
     const i = st.els.indexOf(e);
@@ -318,7 +342,7 @@ $('#panel').addEventListener('click', async ev => {
     commit(); art(); thumbs(); panel(); $(`[data-a="${d.a}"]`)?.focus();
   }
 });
-$('#panel').addEventListener('input', ev => {
+main.addEventListener('input', ev => {
   const i = ev.target, d = i.dataset, e = cur(), v = parseFloat(i.value);
   if (i.id === 'i-col') { setCol(i.value); base(); thumbs(); }
   else if (d.z) { const [k, q] = d.z.split('.'); if (v >= 5 && v <= 130) { st.sizes[st.fit][k][q] = v; if (k === st.size) base(); thumbs(); } }
@@ -331,10 +355,11 @@ $('#panel').addEventListener('input', ev => {
     else e[d.k] = d.k === 'rot' ? v : clamp(v, d.k === 'x' ? -45 : -8, 90);
     art(); thumbs(); fill(); warnBox();
   }
+  else if (i.id === 'i-size') { const k = v / e.w; e.y = r1(e.y + e.h * (1 - k) / 2); e.h *= k; e.w = v; if (e.type === 'text') e.fs *= k; art(); thumbs(); fill(); warnBox(); }
   else if (d.c) { e[d.c] = i.value; art(); thumbs(); warnBox(); }
   else if (d.r) retext(e, { [d.r]: v }); else if (i.id === 'i-text') retext(e, { text: i.value });
 });
-$('#panel').addEventListener('change', async ev => {
+main.addEventListener('change', async ev => {
   const i = ev.target, e = cur(), re = () => { art(); thumbs(); panel(); $('#' + i.id)?.focus(); };
   if (i.dataset.z) i.value = st.sizes[st.fit][i.dataset.z.split('.')[0]][i.dataset.z.split('.')[1]];
   if (e) {
@@ -363,15 +388,18 @@ async function offer(filename, data) {
 }
 async function busy(b, f) { const h = b.innerHTML; b.disabled = true; b.textContent = 'Sedang dibuat...'; try { await f(); } catch (x) { toast('Gagal: ' + x.message); } b.disabled = false; b.innerHTML = h; }
 const dlg = $('#dlg'); dlg.addEventListener('click', ev => { if (ev.target === dlg) dlg.close(); });
-let bg = '#ffffff';
+let bg = '#ffffff'; const QUAD = [[-.18, .06], [-.8, .12], [Math.PI + .18, .06], [Math.PI / 2 - .25, .1]];
 $('#dl').onclick = () => {
   const bad = st.els.filter(e => checks(e, st).length).length;
   dlg.innerHTML = `<h2 id="dlgT">Unduh</h2>${bad ? `<div class="warn"><p>${bad} desain punya peringatan. Cek dulu di daftar desain sebelum dikirim ke vendor.</p></div>` : ''}
     <button class="opt pri" data-x="pdf">PDF untuk vendor<small>Mockup dan lembar spek: ukuran cm, jarak, warna, jumlah</small></button>
     <button class="opt" data-x="spec">Lembar spek (PNG)<small>Satu halaman, enak dikirim lewat WhatsApp</small></button>
-    <button class="opt" data-x="fb">Mockup depan dan belakang (PNG)<small>Tanpa garis ukuran, untuk ditunjukkan ke kantor</small></button>
-    <button class="opt" data-x="four">Mockup empat sisi (PNG)<small>Depan, belakang, dan kedua lengan</small></button>
-    <label class="f"><span>Latar mockup PNG</span><select id="i-bg"><option value="#ffffff">Putih</option><option value="#d9d9d7">Abu terang</option><option value="">Transparan</option></select></label>
+    ${has3d ? `<button class="opt" data-x="p3">Foto 3D sudut sekarang (PNG)<small>Persis seperti yang lagi tampil di layar</small></button>
+    <button class="opt" data-x="q3">Foto 3D empat sudut (PNG)<small>Depan, serong, belakang, samping</small></button>
+    <button class="opt" data-x="vid">Video putar 360° (6 detik)<small>Buat dikirim ke grup kantor</small></button>` : ''}
+    <button class="opt" data-x="fb">Gambar datar depan dan belakang (PNG)<small>Tanpa garis ukuran, untuk ditunjukkan ke kantor</small></button>
+    <button class="opt" data-x="four">Gambar datar empat sisi (PNG)<small>Depan, belakang, dan kedua lengan</small></button>
+    <label class="f"><span>Latar gambar</span><select id="i-bg"><option value="#ffffff">Putih</option><option value="#d9d9d7">Abu terang</option><option value="">Transparan</option></select></label>
     <button data-x="close">Tutup</button>`;
   $('#i-bg').value = bg; $('#i-bg').onchange = ev => bg = ev.target.value; dlg.showModal();
 };
@@ -382,24 +410,67 @@ $('#menu').onclick = () => {
     ${Object.entries(TPL).map(([k, t]) => `<button class="opt" data-t="${k}">${t[0]}<small>${t[1]}</small></button>`).join('')}<button data-x="close">Tutup</button>`; dlg.showModal();
 };
 dlg.addEventListener('click', async ev => {
-  const b = ev.target.closest('button'); if (!b) return; const { x, t } = b.dataset, f = fname();
+  const b = ev.target.closest('button'); if (!b) return; const { x, t } = b.dataset, f = fname(); if (b.id === 'x') return;
   if (x === 'close') dlg.close();
   if (x === 'save') { await offer(f + '.json', new Blob([JSON.stringify(snap(), (k, v) => k === 'src' && v === LOGO_XMPE ? undefined : v)], { type: 'application/json' })); dlg.close(); }
   if (x === 'open') { dlg.close(); $('#fPrj').click(); }
-  if (t) { dlg.close(); const keep = { ...st }; st = { ...keep, els: [] }; await TPL[t][2](); sel = null; view = 'front'; commit(); all(); }
+  if (t) { dlg.close(); const keep = { ...st }; st = { ...keep, els: [] }; await TPL[t][2](); sel = null; setView('front'); commit(); all(); }
   const png = async (v, s) => offer(`${f}-${s}.png`, await toBlob(await mockupCanvas(st, v, bg), 'image/png')), close = () => dlg.close();
   if (x === 'fb') { await busy(b, () => png(['front', 'back'], 'mockup')); close(); } if (x === 'four') { await busy(b, () => png(['front', 'back', 'right', 'left'], 'mockup-4-sisi')); close(); }
+  if (x === 'p3') { await busy(b, async () => offer(f + '-3d.png', await toBlob(Kaos3D.shots([[Kaos3D.o.yaw, Kaos3D.o.pitch, 1]], 2000, 2000, bg), 'image/png'))); close(); }
+  if (x === 'q3') { await busy(b, async () => offer(f + '-3d-4-sudut.png', await toBlob(Kaos3D.shots(QUAD, 1400, 1400, bg), 'image/png'))); close(); }
+  if (x === 'vid') { await busy(b, async () => { const v = await Kaos3D.video(bg, p => b.textContent = `Merekam ${Math.round(p * 100)}%`); await offer(`${f}-360.${v.ext}`, v.blob); }); close(); }
   if (x === 'spec') { await busy(b, async () => offer(f + '-spek.png', await toBlob(await specCanvas(st), 'image/png'))); close(); }
-  if (x === 'pdf') { await busy(b, async () => offer(f + '-vendor.pdf', await pdf([await mockupCanvas(st, ['front', 'back'], '#ffffff'), await specCanvas(st)]))); close(); }
+  if (x === 'pdf') { await busy(b, async () => offer(f + '-vendor.pdf', await pdf([has3d ? Kaos3D.shots([QUAD[0], QUAD[2]], 1700, 2400, '#ffffff') : await mockupCanvas(st, ['front', 'back'], '#ffffff'), await specCanvas(st)]))); close(); }
 });
 $('#fPrj').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; try { st = clean(JSON.parse(await f.text())); sel = null; view = 'front'; $('#name').value = st.name; commit(); all(); toast('Proyek dibuka.'); } catch (x) { toast(x instanceof SyntaxError ? 'File ini bukan proyek Mockup XMPE.' : x.message); } };
 
+// ---------- kaos 3D: putar, zoom, dan geser desain langsung di permukaan ----------
+const c3 = $('#c3'), pts = new Map(); let g3 = null;
+function setMode(m) {
+  mode = has3d ? m : '2d'; cv.style.display = mode === '2d' ? '' : 'none'; c3.hidden = mode !== '3d'; $('#tip').hidden = mode !== '3d'; $('#spin').hidden = mode !== '3d'; $('#mode').hidden = !has3d;
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode)); zoom = 1; pan = [0, 0]; stage.classList.toggle('flat', mode === '2d');
+  if (mode === '3d') { spin(false); Kaos3D.size(); Kaos3D.face(view, view === 'front' ? -.22 : 0); } base();
+}
+function spin(on) { Kaos3D.o.auto = on; $('#spin').setAttribute('aria-pressed', on); }
+$('#mode').onclick = ev => { const b = ev.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
+$('#spin').onclick = () => spin(!Kaos3D.o.auto);
+const inside = (e, h) => { const b = box(e, G), a = -(e.rot || 0) * Math.PI / 180, dx = h.x - b.cx, dy = h.y - b.y - b.h / 2, p = .8; return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < b.w / 2 + p && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) < b.h / 2 + p; };
+c3.addEventListener('pointerdown', ev => {
+  if (ev.button) return; pts.set(ev.pointerId, [ev.clientX, ev.clientY]); c3.setPointerCapture(ev.pointerId); $('#tip').classList.add('off'); spin(false);
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; g3 = { k: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: Kaos3D.o.tz }; return; }
+  const h = Kaos3D.hit(ev.clientX, ev.clientY), e = h && [...st.els].reverse().find(q => q.view === h.view && inside(q, h));
+  g3 = e ? { k: 'el', e, h, o: { ...e }, c: [ev.clientX, ev.clientY] } : { k: 'turn', c: [ev.clientX, ev.clientY], y: Kaos3D.o.ty, p: Kaos3D.o.tp, h };
+});
+c3.addEventListener('pointermove', ev => {
+  if (!pts.has(ev.pointerId)) { const h = ev.pointerType === 'mouse' && Kaos3D.hit(ev.clientX, ev.clientY); c3.style.cursor = h && st.els.some(q => q.view === h.view && inside(q, h)) ? 'move' : 'grab'; return; }
+  pts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (!g3) return; const dx = ev.clientX - (g3.c?.[0] || 0), dy = ev.clientY - (g3.c?.[1] || 0);
+  if (g3.k === 'pinch') { if (pts.size === 2) { const [a, b] = [...pts.values()]; setZoom(g3.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / g3.d); } return; }
+  if (Math.hypot(dx, dy) > 5) g3.go = 1; if (!g3.go) return;
+  if (g3.k === 'turn') { c3.style.cursor = 'grabbing'; Kaos3D.o.ty = g3.y - dx * .0085; Kaos3D.o.tp = clamp(g3.p + dy * .006, -.45, .9); return; }
+  const { e, o, h } = g3, q = Kaos3D.hit(ev.clientX, ev.clientY); if (sel !== e.id) { sel = e.id; tab = 'desain'; adding = ''; if (e.view !== view) setView(e.view, true); sel = e.id; panel(); }
+  if (!q || q.view !== e.view) return;
+  if (!e.full) { e.x = clamp(r1(o.x + q.x - h.x), -45, 45); if (Math.abs(e.x) < .7) e.x = 0; } e.y = clamp(r1(o.y + (q.y - h.y) * (e.anchor === 'top' ? 1 : -1)), -8, 90); if (e.full && Math.abs(e.y) < .8) e.y = 0; paint3(); fill();
+});
+const end3 = ev => {
+  pts.delete(ev.pointerId); const g = g3; if (!g || pts.size) { if (pts.size < 2) g3 = null; return; } g3 = null;
+  if (g.k === 'el') { if (g.go) { commit(); thumbs(); warnBox(); } else { sel = g.e.id; tab = 'desain'; adding = ''; if (g.e.view !== view) { setView(g.e.view, true); sel = g.e.id; } panel(); paint3(); } }
+  if (g.k === 'turn') { c3.style.cursor = 'grab'; if (!g.go && ev.type === 'pointerup') { const s = slotById[slot], b = s && box({ ...s, type: 'motif' }, G); if (sel) { sel = null; panel(); paint3(); } else if (g.h && s && tab === 'desain' && g.h.view === s.view && g.h.x > b.x && g.h.x < b.x + b.w && g.h.y > b.y && g.h.y < b.y + b.h) pick('image'); } else if (g.go && !sel) { const v = Kaos3D.side(); if (v !== view) setView(v, true); } }
+};
+c3.addEventListener('pointerup', end3); c3.addEventListener('pointercancel', end3);
+c3.addEventListener('wheel', ev => { ev.preventDefault(); setZoom(Kaos3D.o.tz * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+c3.addEventListener('keydown', ev => { if (cur()) return; const d = { ArrowLeft: -.3, ArrowRight: .3 }[ev.key]; if (d) { ev.preventDefault(); spin(false); Kaos3D.o.ty += d; } });
+wide.addEventListener('change', () => { panel(); ui(); });
+try { Kaos3D.init(c3); new ResizeObserver(() => { const small = innerWidth <= 860 || innerHeight <= 500; Kaos3D.o.pad = small ? .3 : .2; Kaos3D.o.shift = small ? .08 : .55; Kaos3D.size(); }).observe(c3); } catch { has3d = false; toast('Perangkat ini tidak mendukung tampilan 3D, jadi memakai tampilan datar.'); }
+$('#load').remove(); setMode('3d');
 new ResizeObserver(() => { layout(); ui(); }).observe(cv);
 base(); thumbs(); panel(); btns();
 (async () => {
   let d = null; try { d = await store(); } catch { /* mulai dari contoh */ }
   try { if (d) st = clean(d); } catch { d = null; }
-  if (!d) { st.name = 'Contoh kaos kantor'; await TPL.kantor[2](); }
+  // Contoh bawaan versi lama (motif rumah) dikosongkan; aslinya tetap bisa diambil lewat Urungkan.
+  const old = 'dada-kiri,depan-penuh,belakang-penuh,punggung-atas,left-tengah';
+  if (st.name === 'Contoh kaos kantor' && st.els.map(e => e.slot).join() === old) { commit(); st = blank(); }
   $('#name').value = st.name; commit(); all();
 })();
 }

@@ -25,7 +25,7 @@ function sideWord(e) {
   return d + ((e.x > 0) === (e.view === 'right') ? 'depan' : 'belakang');
 }
 const anchorWord = e => e.anchor === 'bottom' ? (isSleeve(e.view) ? 'dari ujung lengan' : 'dari ujung bawah') : (isSleeve(e.view) ? 'dari jahitan bahu' : 'dari kerah');
-const posName = e => { const s = slotById[e.slot]; return s ? (isSleeve(e.view) ? VIEWS[e.view] + ', ' + s.label.toLowerCase() : VIEWS[e.view] + ', ' + s.label.toLowerCase()) : VIEWS[e.view]; };
+const posName = e => { const s = slotById[e.slot]; return s && e.anchor === s.anchor && Math.abs(e.x - s.x) < 4 && Math.abs(e.y - s.y) < 6 ? (isSleeve(e.view) ? VIEWS[e.view] + ', ' + s.label.toLowerCase() : VIEWS[e.view] + ', ' + s.label.toLowerCase()) : VIEWS[e.view]; };
 
 // Peringatan produksi untuk satu desain.
 function checks(e, st) {

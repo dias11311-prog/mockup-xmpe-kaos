@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mockup XMPE</title>
-<meta name="claude:search" content="Aplikasi pembuat mockup kaos dengan ukuran sentimeter. Pengguna memilih warna dan model kaos, menaruh logo, teks, atau motif di dada, punggung, lengan, dan bagian bawah, menggesernya di kanvas berpenggaris, lalu mengunduh gambar mockup dan lembar spek produksi. Nama lain: t-shirt mockup, desain baju, size chart, sablon.">
+<meta name="claude:search" content="Aplikasi pembuat mockup kaos 3D yang bisa diputar 360 derajat, dengan ukuran sentimeter. Pengguna memilih warna dan model kaos, menaruh logo, teks, atau motif di dada, punggung, lengan, dan bagian bawah, menggesernya di kaos 3D atau kanvas berpenggaris, lalu mengunduh gambar, video putar, dan lembar spek produksi. Nama lain: t-shirt mockup, desain baju, size chart, sablon.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,15 +22,20 @@
   </div>
 </header>
 <main>
+  <aside id="left" aria-label="Pengaturan kaos"><div class="panel" id="kaos"></div></aside>
   <section id="stage" aria-label="Kanvas kaos">
+    <canvas id="c3" tabindex="0" role="img" aria-label="Kaos 3D. Geser untuk memutar, atau pakai tombol panah kiri dan kanan."></canvas>
+    <p id="load">Menyiapkan kaos 3D...</p>
     <svg id="cv" tabindex="0" role="application" aria-label="Kanvas kaos. Pilih desain lalu geser dengan mouse, jari, atau tombol panah."><g id="gBase"></g><g id="gSlot"></g><g id="gArt"></g><g id="gOver"></g><g id="gUi"></g></svg>
-    <div class="zoom"><button id="zo" aria-label="Perkecil tampilan">−</button><button id="zf">Pas</button><button id="zi" aria-label="Perbesar tampilan">+</button></div>
+    <div id="mode" role="group" aria-label="Cara melihat"><button data-mode="3d" aria-pressed="true">Putar 360°</button><button data-mode="2d" aria-pressed="false">Ukur cm</button></div>
+    <div class="zoom"><button id="spin" aria-pressed="false" aria-label="Putar otomatis" title="Putar otomatis"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M19.5 9A8 8 0 1 0 20 13M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button><button id="zo" aria-label="Perkecil tampilan">−</button><button id="zf">Pas</button><button id="zi" aria-label="Perbesar tampilan">+</button></div>
+    <p id="tip">Geser untuk memutar</p>
     <div id="views" role="group" aria-label="Pilih tampak kaos"></div>
     <div id="toast" role="status" aria-live="polite"></div>
   </section>
-  <aside aria-label="Pengaturan">
+  <aside id="right" aria-label="Pengaturan desain dan ukuran">
     <div id="tabs" role="tablist"></div>
-    <div id="panel" role="tabpanel" tabindex="-1"></div>
+    <div id="panel" class="panel" role="tabpanel" tabindex="-1"></div>
   </aside>
 </main>
 <input type="file" id="fImg" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" hidden aria-label="Pilih gambar">
@@ -40,6 +45,8 @@
 <script src="kaos.js"></script>
 <script src="desain.js"></script>
 <script src="ekspor.js"></script>
+<script src="vendor/three-0.160.0.min.js"></script>
+<script src="tiga.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
