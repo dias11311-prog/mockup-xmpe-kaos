@@ -89,13 +89,16 @@ function bounds(g, view) {
   return { x: -r, y: -5, w: r * 2, h: g.L + 9 };
 }
 
+// Karet lengan dan jalur kancing ikut warna lengan dan badan sampai diberi warna sendiri.
+const warna = st => ({ ...st.color, cuff: st.color.cuff || st.color.sleeve, plak: st.color.plak || st.color.body });
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const lum = h => { const [r, g, b] = rgb(h); return (r * .299 + g * .587 + b * .114) / 255; };
 const shade = (h, k) => '#' + rgb(h).map(v => Math.round(Math.max(0, Math.min(255, k < 0 ? v * (1 + k) : v + (255 - v) * k))).toString(16).padStart(2, '0')).join('');
 
 // Mengembalikan lapisan SVG: base (di bawah desain) dan over (bayangan, kerah, jahitan; di atas desain).
-function garment(st, view, uid) {
-  const g = geo(st), { body, sleeve, rib } = st.color;
+// cahaya: bayangan kain dari foto dalam bentuk pola datar {url, x, y, w, h}; tanpa itu dipakai lipatan gambar.
+function garment(st, view, uid, cahaya) {
+  const g = geo(st), { body, sleeve, rib, cuff, plak } = warna(st);
   const L = g.L, h = g.W / 2, back = view === 'back';
   const dark = c => lum(c) < .42;
   const line = c => dark(c) ? shade(c, .22) : shade(c, -.3);
@@ -106,6 +109,8 @@ function garment(st, view, uid) {
   let defs = blur('b1', .7) + blur('b2', 1.7) + blur('b3', 3.4), base = '', over = '';
   const folds = (list, c, k = 1) => list.map(([d, w, t, o, f]) => `<path d="${d}" fill="none" stroke="${t ? '#fff' : '#000'}" stroke-width="${w}" stroke-linecap="round" opacity="${n((t ? hOp(c) : sOp(c)) * o * k)}" filter="${url(f)}"/>`).join('');
   const stitch = (d, c, o = .7) => `<path d="${d}" fill="none" stroke="${line(c)}" stroke-width=".13" stroke-dasharray=".42 .2" opacity="${o}"/>`;
+  const kain = q => `<image href="${q.url}" x="${n(q.x)}" y="${n(q.y)}" width="${n(q.w)}" height="${n(q.h)}" preserveAspectRatio="none"/>`;
+  const karet = (d, w, clipId) => st.cuff ? `<g clip-path="${url(clipId)}"><path d="${d(w / 2)}" fill="none" stroke="${cuff}" stroke-width="${n(w)}"/><path d="${d(w)}" fill="none" stroke="${line(cuff)}" stroke-width=".18"/></g>` : '';
   const edge = (d, c) => `<path d="${d}" fill="none" stroke="${shade(c, dark(c) ? .16 : -.38)}" stroke-width=".16" opacity=".75"/>`;
 
   if (isSleeve(view)) {
@@ -118,11 +123,11 @@ function garment(st, view, uid) {
       [P`M${g.W * .27} ${y0}V${L}`, 4, 0, .8, 'b2'], [P`M${-g.W * .27} ${y0}V${L}`, 4, 0, .8, 'b2'],
       [P`M0 ${e + 5}Q-4 ${e + 18} 1 ${L}`, 3, 0, .6, 'b2'], [P`M6 ${e + 6}Q4 ${e + 18} 8 ${L}`, 2, 1, .8, 'b2']], body)}</g>${edge(s.body, body)}</g><path d="${s.collar}" fill="${rib}"/>${edge(s.collar, rib)}<path d="${s.sleeve}" fill="${sleeve}"/></g>`;
     const hem = P`M${-u - .1} ${e - 2.3}Q0 ${e - 1.4} ${u + .1} ${e - 2.3}`;
-    over = `<g${flip}><g clip-path="${url('sleeve')}">${folds([
+    over = `<g${flip}>${karet(k => P`M${-u - 2} ${e - k}Q0 ${e + .9 - k} ${u + 2} ${e - k}`, g.long ? 5.2 : 2.5, 'sleeve')}<g clip-path="${url('sleeve')}">${folds([
       [P`M${-u - 1.6} ${y0 + 3}Q${-u - 2} ${(y0 + e) / 2} ${-u} ${e}`, 3.4, 0, 1, 'b2'], [P`M${u + 1.6} ${y0 + 3}Q${u + 2} ${(y0 + e) / 2} ${u} ${e}`, 3, 0, .8, 'b2'],
       [P`M${-1} ${y0 + 3}Q${2} ${(y0 + e) / 2} ${1} ${e - 3}`, 5, 1, 1.1, 'b2'],
       [P`M${-u + 1} ${y0 + 9}Q${-3} ${y0 + 12} ${-2} ${y0 + 16}`, 1.1, 0, .5, 'b1'], [P`M${u - 1} ${y0 + 8}Q${u - 4} ${y0 + 12} ${u - 4} ${y0 + 17}`, 1.1, 0, .5, 'b1'],
-      ...(g.long ? [30, 37, 43].map((k, i) => [P`M${-u - 1} ${y0 + k}Q0 ${y0 + k + 3 - i} ${u + 1} ${y0 + k - 1}`, 1.2, 0, .7, 'b1']) : [])], sleeve)}</g>${stitch(hem, sleeve)}${g.long ? `<path d="${hem}" fill="none" stroke="${line(sleeve)}" stroke-width=".16"/>` : stitch(P`M${-u - .1} ${e - 1.9}Q0 ${e - 1} ${u + .1} ${e - 1.9}`, sleeve)}${edge(s.sleeve, sleeve)}</g>`;
+      ...(g.long ? [30, 37, 43].map((k, i) => [P`M${-u - 1} ${y0 + k}Q0 ${y0 + k + 3 - i} ${u + 1} ${y0 + k - 1}`, 1.2, 0, .7, 'b1']) : [])], sleeve)}</g>${st.cuff ? '' : stitch(hem, sleeve)}${st.cuff ? '' : g.long ? `<path d="${hem}" fill="none" stroke="${line(sleeve)}" stroke-width=".16"/>` : stitch(P`M${-u - .1} ${e - 1.9}Q0 ${e - 1} ${u + .1} ${e - 1.9}`, sleeve)}${edge(s.sleeve, sleeve)}</g>`;
     return { g, defs, base, over, clips: { [view]: s.sleeve } };
   }
 
@@ -142,8 +147,8 @@ function garment(st, view, uid) {
       [q(at(.12, .95), at(.35, .62), at(.62, .5)), 1.1, 0, .75, 'b1'], [q(at(.18, 1.1), at(.5, .85), at(.8, .74)), 1, 0, .6, 'b1']];
     if (g.long) for (const t of [.42, .5, .58, .8, .87]) list.push([q(at(t, .05), at(t + .02, .5), at(t - .03, 1.05)), 1.1, 0, .6, 'b1']);
     const hem = off => { const k = off; return P`M${mx(ex - g.cos * k)} ${ey - g.sin * k}Q${mx((ex + fx) / 2 + g.cos * (.6 - k))} ${(ey + fy) / 2 + g.sin * (.6 - k)} ${mx(fx - g.cos * k)} ${fy - g.sin * k}`; };
-    const cid = m < 0 ? 'sl' : 'sr', cuff = g.long || g.type === 'polo';
-    return `<g clip-path="${url(cid)}">${folds(list, sleeve)}${cuff ? `<path d="${hem(g.long ? 5 : 2.4)}" fill="none" stroke="${line(sleeve)}" stroke-width=".2"/>` : stitch(hem(2), sleeve) + stitch(hem(2.4), sleeve)}</g>${edge(s.d, sleeve)}`;
+    const cid = m < 0 ? 'sl' : 'sr', manset = g.long;
+    return `${karet(hem, g.long ? 5.2 : 2.5, cid)}<g clip-path="${url(cid)}">${folds(list, sleeve)}${st.cuff ? '' : manset ? `<path d="${hem(g.long ? 5 : 2.4)}" fill="none" stroke="${line(sleeve)}" stroke-width=".2"/>` : stitch(hem(2), sleeve) + stitch(hem(2.4), sleeve)}</g>${edge(s.d, sleeve)}`;
   };
   over = sf(-1, sl) + sf(1, sr);
   const bf = [
@@ -156,7 +161,7 @@ function garment(st, view, uid) {
     [P`M${-h} ${L * .7}Q${-h * .6} ${L * .72} ${-h * .4} ${L * .66}`, 1.6, 0, .5, 'b2'], [P`M${h} ${L * .64}Q${h * .6} ${L * .69} ${h * .3} ${L * .66}`, 1.6, 0, .5, 'b2'],
     ...(back ? [[P`M${-h * .6} 9Q0 13 ${h * .6} 9`, 2.4, 0, .45, 'b2'], [P`M${-h * .4} 14Q0 18 ${h * .4} 14`, 2.4, 1, .5, 'b2']] : [[P`M-7 ${g.neck + 1}Q0 ${g.neck + 3.4} 7 ${g.neck + 1}`, 1.6, 0, .6, 'b1']])];
   const hemY = k => P`M${-h} ${L - .9 - k}Q0 ${L + .9 - k} ${h} ${L - .9 - k}`;
-  over += `<g clip-path="${url('bodyc')}">${folds(bf, body)}${stitch(hemY(2), body)}${stitch(hemY(2.5), body)}</g>${edge(bd, body)}`;
+  over += `<g clip-path="${url('bodyc')}">${cahaya ? kain(cahaya) : folds(bf, body)}${stitch(hemY(2), body)}${stitch(hemY(2.5), body)}</g>${edge(bd, body)}`;
   const nk = bd.slice(0, bd.indexOf('Q'));
   if (g.type === 'polo') {
     if (back) {
@@ -164,8 +169,8 @@ function garment(st, view, uid) {
       over += `<path d="${c}" fill="none" stroke="#000" stroke-width="1" opacity="${sOp(body)}" filter="${url('b1')}"/><path d="${c}" fill="${rib}"/>${edge(c, rib)}${stitch('M-11.3 4.9Q0 7.6 11.3 4.9', rib)}`;
     } else {
       const c = m => `M${m * 8.8} -1.5Q${m * 7} 5 ${m * .5} 9.4L${m * 6} 14.2Q${m * 11.2} 8.4 ${m * 11.8} 1.4Q${m * 10.6} -.8 ${m * 8.8} -1.5Z`;
-      over += `<path d="M-1.6 8.8H1.6V24H-1.6Z" fill="${body}"/>${edge('M-1.6 8.8V24H1.6V8.8', body)}${stitch('M-1.2 9V23.6H1.2V9', body)}`;
-      over += [14.6, 19.8].map(y => `<circle cx="0" cy="${y}" r=".58" fill="${dark(body) ? '#d9d9d6' : '#f7f7f5'}" stroke="#555" stroke-width=".08"/><path d="M-.18 ${y}h.02M.16 ${y}h.02" stroke="#555" stroke-width=".18" stroke-linecap="round"/>`).join('');
+over += `<path d="M-1.65 8.8H1.65V23.6H-1.65Z" fill="${plak}"/>${edge('M-1.65 8.8V23.6H1.65V8.8', plak)}${stitch('M-1.3 9V23.2H1.3V9M-1.3 21.6H1.3', plak)}`;
+      over += [10.5, 16.6].map(y => `<circle cx="0" cy="${y}" r=".58" fill="${dark(plak) ? shade(plak, .2) : '#fbfaf7'}" stroke="#555" stroke-width=".08"/><path d="M-.18 ${y}h.02M.16 ${y}h.02" stroke="#555" stroke-width=".18" stroke-linecap="round"/>`).join('');
       over += [-1, 1].map(m => `<path d="${c(m)}" fill="none" stroke="#000" stroke-width="1" opacity="${sOp(body)}" filter="${url('b1')}"/><path d="${c(m)}" fill="${rib}"/>${edge(c(m), rib)}`).join('');
     }
   } else {

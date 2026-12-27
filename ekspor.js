@@ -53,7 +53,7 @@ const svgImg = s => loadImg('data:image/svg+xml;charset=utf-8,' + encodeURICompo
 
 // Gambar satu tampak ke kanvas; (ox, oy) = letak titik 0,0 cm, s = piksel per cm.
 async function drawView(ctx, st, view, ox, oy, s) {
-  const p = garment(st, view, 'x'), b0 = bounds(p.g, view), b = { x: b0.x - 1, y: b0.y - 1, w: b0.w + 2, h: b0.h + 2 }, W = Math.round(b.w * s), H = Math.round(b.h * s);
+  const p = garment(st, view, 'x', cahaya(view)), b0 = bounds(p.g, view), b = { x: b0.x - 1, y: b0.y - 1, w: b0.w + 2, h: b0.h + 2 }, W = Math.round(b.w * s), H = Math.round(b.h * s);
   const [base, over] = await Promise.all([svgImg(svgDoc(p.defs, p.base, b, W, H)), svgImg(svgDoc(p.defs, p.over, b, W, H))]);
   ctx.drawImage(base, ox + b.x * s, oy + b.y * s, b.w * s, b.h * s);
   for (const { e, m, clip } of placements(st, view, p.g)) {
@@ -80,6 +80,8 @@ async function mockupCanvas(st, views, bg) {
 
 function clipText(x, s, w) { if (x.measureText(s).width <= w) return s; while (s && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
 function wrap(x, s, w, max) { const out = []; let l = ''; for (const t of s.split(/\s+/)) { if (l && x.measureText(l + ' ' + t).width > w) { out.push(l); l = t; } else l = l ? l + ' ' + t : t; } if (l) out.push(l); if (out.length > max) { out.length = max; out[max - 1] = clipText(x, out[max - 1] + ' …', w); } return out; }
+// Bayangan kain dari model 3D untuk gambar datar; kosong kalau 3D tidak tersedia.
+const cahaya = v => (Kaos3D.ready && Kaos3D.flat(v)) || null;
 const describe = e => e.type === 'text' ? '"' + e.text.replace(/\n/g, ' / ') + '"' : e.type === 'motif' ? 'Motif ' + MOTIF[e.motif][0].toLowerCase() : e.name;
 
 // Lembar spek produksi A4 mendatar, 1754 x 1240 satuan digambar 2x (sekitar 300 dpi).
@@ -145,7 +147,7 @@ async function specCanvas(st) {
   });
   y += 25 + 6 * 27; T('Total', sx, y, 700, 16); T(sum ? sum + ' pcs' : 'belum diisi', sx + 500, y, 700, 16, ink, 'right');
   y += 42; T('Warna', sx, y, 700, 15, blue);
-  [['Badan', st.color.body], ['Lengan', st.color.sleeve], ['Kerah', st.color.rib]].forEach(([t, h], i) => { const X = sx + i * 170; x.fillStyle = h; x.fillRect(X, y + 12, 38, 38); x.strokeStyle = '#8b999e'; x.lineWidth = 1; x.strokeRect(X, y + 12, 38, 38); T(t, X + 48, y + 28, 700, 14); T(h.toUpperCase(), X + 48, y + 47, 500, 14, soft); });
+  const wr = warna(st), daftar = [['Badan', wr.body], ['Lengan', wr.sleeve], ['Kerah', wr.rib], ...(st.cuff ? [['Karet', wr.cuff]] : []), ...(st.neck === 'polo' ? [['Kancing', wr.plak]] : [])], rapat = daftar.length > 3, lb = rapat ? 504 / daftar.length : 170, kt = rapat ? 24 : 38, fs = rapat ? 12.5 : 14; daftar.forEach(([t, h], i) => { const X = sx + i * lb; x.fillStyle = h; x.fillRect(X, y + 12, kt, 38); x.strokeStyle = '#8b999e'; x.lineWidth = 1; x.strokeRect(X, y + 12, kt, 38); T(t, X + kt + 8, y + 28, 700, fs); T(h.toUpperCase(), X + kt + 8, y + 47, 500, fs, soft); });
   y += 88; T('Bahan', sx, y, 700, 15, blue); x.font = fnt(500, 15); T(clipText(x, st.bahan || 'belum diisi', 410), sx + 84, y);
   y += 28; T('Catatan', sx, y, 700, 15, blue); x.font = fnt(500, 15);
   wrap(x, (st.note || '-').replace(/\n/g, ' '), 415, 3).forEach((l, i) => T(l, sx + 84, y + i * 21));

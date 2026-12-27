@@ -6,8 +6,8 @@ const COLORS = [['Putih', '#ffffff'], ['Putih tulang', '#efe9dc'], ['Abu misty',
 const TEKNIK = ['', 'DTF', 'Plastisol', 'Rubber', 'Polyflex', 'Bordir', 'Sublimasi'];
 
 const logoEl = () => ({ type: 'image', name: 'Logo XMPE', src: LOGO_XMPE, sid: 'xmpe', px: 1400, logo: true, nobg: false, tint: lum(st.color.body) > .55 ? '#17252b' : '', tintMode: 'putih', ar: 1400 / 648 });
-const blank = () => ({ v: 1, name: '', neck: 'o', fit: 'slim', long: false, color: { body: '#ffffff', sleeve: '#ffffff', rib: '#ffffff' }, size: 'L', sizes: structuredClone(SIZE_DEFAULT), qty: {}, bahan: '', note: '', els: [] });
-let st = blank(), view = 'front', sel = null, slot = 'dada-tengah', tab = 'kaos', leher = 'o', target = 'all', zoom = 1, pan = [0, 0], adding = '';
+const blank = () => ({ v: 1, name: '', neck: 'o', fit: 'slim', long: false, cuff: false, color: { body: '#ffffff', sleeve: '#ffffff', rib: '#ffffff', cuff: '', plak: '' }, size: 'L', sizes: structuredClone(SIZE_DEFAULT), qty: {}, bahan: '', note: '', els: [] });
+let st = blank(), view = 'front', sel = null, slot = 'dada-tengah', tab = 'kaos', leher = 'o', karet = { kaos: false, polo: true }, target = 'all', zoom = 1, pan = [0, 0], adding = '';
 let past = [], future = [], last, mode = '3d', has3d = true;
 const wide = matchMedia('(min-width:1100px)');
 
@@ -26,6 +26,7 @@ const motifEl = p => ({ type: 'motif', motif: 'atap', color: '#e47f2f', color2: 
 
 const TPL = {
   kantor: ['Kaos kantor', 'Logo di dada kiri, logo besar di punggung, tulisan di lengan', async () => { put('dada-kiri', logoEl()); put('punggung-atas', logoEl()); put('left-tengah', await textEl({ text: 'PREMIER\nEAST' })); }],
+  polo: ['Polo tiga warna', 'Badan oranye, lengan dan kerah hitam, karet oranye', async () => { Object.assign(st, { neck: 'polo', cuff: true, color: { body: '#ee9a2b', sleeve: '#1f2023', rib: '#1f2023', cuff: '#ee9a2b', plak: '#1f2023' } }); put('dada-kiri', logoEl()); }],
   acara: ['Kaos acara', 'Tulisan besar di depan, daftar panitia di punggung', async () => { put('depan-tengah', await textEl({ text: 'FAMILY\nGATHERING', font: 'Anton' })); put('depan-bawah', await textEl({ text: 'XMPE 2027', font: 'Oswald', color: '#e47f2f' })); put('punggung-atas', await textEl({ text: 'PANITIA', font: 'Anton' })); put('right-tengah', logoEl()); }],
   minimal: ['Logo saja', 'Logo kecil di dada kiri dan tengkuk', async () => { put('dada-kiri', logoEl()); put('tengkuk', logoEl()); }],
   polos: ['Kaos polos', 'Mulai dari kosong', async () => { }]
@@ -47,7 +48,7 @@ addEventListener('visibilitychange', () => { if (document.hidden && last) { clea
 function clean(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.els)) throw new Error('Bukan file proyek Mockup XMPE');
   const b = blank(), hex = (v, f) => /^#[0-9a-f]{6}$/i.test(v) ? v : f, num = (v, f) => Number.isFinite(+v) && v !== '' && v !== null ? +v : f, str = (v, m) => String(v ?? '').slice(0, m);
-  const o = { ...b, name: str(d.name, 60), neck: ['o', 'v', 'polo'].includes(d.neck) ? d.neck : 'o', fit: Object.hasOwn(SIZE_DEFAULT, d.fit) ? d.fit : 'reguler', long: !!d.long, size: SIZE_KEYS.includes(d.size) ? d.size : 'L', bahan: str(d.bahan, 120), note: str(d.note, 600) };
+  const o = { ...b, name: str(d.name, 60), neck: ['o', 'v', 'polo'].includes(d.neck) ? d.neck : 'o', fit: Object.hasOwn(SIZE_DEFAULT, d.fit) ? d.fit : 'reguler', long: !!d.long, cuff: d.cuff === undefined ? d.neck === 'polo' : !!d.cuff, size: SIZE_KEYS.includes(d.size) ? d.size : 'L', bahan: str(d.bahan, 120), note: str(d.note, 600) };
   for (const k in b.color) o.color[k] = hex(d.color?.[k], b.color[k]);
   for (const f in b.sizes) for (const k of SIZE_KEYS) for (const q in b.sizes[f][k]) o.sizes[f][k][q] = clamp(num(d.sizes?.[f]?.[k]?.[q], b.sizes[f][k][q]), 5, 130);
   for (const k of SIZE_KEYS) { const q = Math.floor(num(d.qty?.[k], 0)); if (q > 0) o.qty[k] = q; }
@@ -66,7 +67,7 @@ function clean(d) {
 const cv = $('#cv'); let S = 10, vb = [0, 0, 1, 1], G = geo(st);
 const cur = () => st.els.find(e => e.id === sel);
 function layout() {
-  const r = cv.getBoundingClientRect(), small = innerWidth <= 860, b = bounds(G, view), R = 24, padB = small ? 58 : 116, padT = small ? 56 : 44, w = Math.max(50, r.width - R - (small ? 60 : 70)), h = Math.max(50, r.height - R - padB - padT);
+  const r = cv.getBoundingClientRect(), small = innerWidth <= 860, b = bounds(G, view), R = 24, padB = small ? 58 : 116, padT = small ? 56 : 62, w = Math.max(50, r.width - R - (small ? 60 : 70)), h = Math.max(50, r.height - R - padB - padT);
   S = Math.min(w / b.w, h / b.h) * zoom;
   const cx = b.x + b.w / 2 + pan[0], cy = b.y + b.h / 2 + pan[1];
   vb = [cx - (R + w / 2) / S - (small ? 0 : 0), cy - (R + padT + h / 2) / S, r.width / S, r.height / S];
@@ -81,7 +82,7 @@ const artSvg = (v, id, g) => placements(st, v, g).map(({ e, m, clip }) => {
 }).join('');
 const flipClip = (p, v, id) => v === 'left' ? `<clipPath id="${id}flip"><path d="${p.clips.left}" transform="scale(-1 1)"/></clipPath>` : '';
 
-function base() { G = geo(st); const p = garment(st, view, 'm'); $('#gBase').innerHTML = `<defs>${p.defs}${flipClip(p, view, 'm')}</defs>${p.base}`; $('#gOver').innerHTML = `<g pointer-events="none">${p.over}</g>`; if (has3d) Kaos3D.build(st); layout(); art(); }
+function base() { G = geo(st); if (has3d) Kaos3D.build(st); const p = garment(st, view, 'm', cahaya(view)); $('#gBase').innerHTML = `<defs>${p.defs}${flipClip(p, view, 'm')}</defs>${p.base}`; $('#gOver').innerHTML = `<g pointer-events="none">${p.over}</g>`; layout(); art(); }
 function art() { if (mode === '2d') $('#gArt').innerHTML = artSvg(view, 'm', G); ui(true); }
 // Penanda di kaos 3D: desain terpilih, atau posisi yang akan diisi.
 function mark() { const e = cur(), s = slotById[slot]; return e ? { view: e.view, box: box(e, G), rot: e.rot } : tab === 'desain' && s && !st.els.some(q => q.slot === s.id) ? { view: s.view, box: box({ ...s, type: 'motif' }, G), slot: true } : null; }
@@ -121,8 +122,8 @@ function ui() {
   out.push(`<g pointer-events="none"><path d="M${n(vx)} ${n(vy)}h${n(vw)}v${n(Rw)}H${n(vx + Rw)}V${n(vy + vh)}H${n(vx)}Z" fill="#f6c453"/><path d="${tk}" stroke="#14252b" stroke-width="${n(px)}"/>${nums}<rect x="${n(vx)}" y="${n(vy)}" width="${n(Rw)}" height="${n(Rw)}" fill="#f6c453"/><text x="${n(vx + Rw / 2)}" y="${n(vy + 15 * px)}" font-size="${n(11 * px)}" text-anchor="middle" fill="#14252b">cm</text></g>`);
   $('#gUi').innerHTML = out.join('');
 }
-let thT; function thumbs() { clearTimeout(thT); thT = setTimeout(() => { $('#views').innerHTML = Object.entries(VIEWS).map(([v, l]) => { const p = garment(st, v, 't' + v), b = bounds(p.g, v); return `<button data-v="${v}" aria-pressed="${v === view}">${has3d && mode === '3d' ? '<canvas width="192" height="120" aria-hidden="true"></canvas>' + l + '</button>' : `<svg aria-hidden="true" viewBox="${n(b.x)} ${n(b.y)} ${n(b.w)} ${n(b.h)}"><defs>${p.defs}${flipClip(p, v, 't' + v)}</defs>${p.base}${artSvg(v, 't' + v, p.g)}${p.over}</svg>${l}</button>`}`; }).join(''); document.querySelectorAll('#views canvas').forEach(c => c.offsetParent && Kaos3D.thumb(c.parentElement.dataset.v, c)); }, mode === '3d' ? 300 : 90); }
-function setView(v, still) { if (mode === '3d' && !still) Kaos3D.face(v, v === 'front' ? -.22 : v === 'back' ? .22 : 0); if (v !== view) { view = v; zoom = 1; pan = [0, 0]; } if (cur()?.view !== v) sel = null; if (slotById[slot]?.view !== v) slot = SLOTS.find(s => s.view === v).id; adding = ''; base(); thumbs(); panel(); }
+let thT; function thumbs() { clearTimeout(thT); thT = setTimeout(() => { $('#views').innerHTML = Object.entries(VIEWS).map(([v, l]) => { const p = garment(st, v, 't' + v, mode === '2d' && cahaya(v)), b = bounds(p.g, v); return `<button data-v="${v}" aria-pressed="${v === view}">${has3d && mode === '3d' ? '<canvas width="192" height="120" aria-hidden="true"></canvas>' + l + '</button>' : `<svg aria-hidden="true" viewBox="${n(b.x)} ${n(b.y)} ${n(b.w)} ${n(b.h)}"><defs>${p.defs}${flipClip(p, v, 't' + v)}</defs>${p.base}${artSvg(v, 't' + v, p.g)}${p.over}</svg>${l}</button>`}`; }).join(''); document.querySelectorAll('#views canvas').forEach(c => c.offsetParent && Kaos3D.thumb(c.parentElement.dataset.v, c)); }, mode === '3d' ? 300 : 90); }
+function setView(v, still) { if (mode === '3d' && !still) Kaos3D.face(v, 0); if (v !== view) { view = v; zoom = 1; pan = [0, 0]; } if (cur()?.view !== v) sel = null; if (slotById[slot]?.view !== v) slot = SLOTS.find(s => s.view === v).id; adding = ''; base(); thumbs(); panel(); }
 
 // ---------- geser, ukur, putar ----------
 const pt = ev => { const r = cv.getBoundingClientRect(); return [vb[0] + (ev.clientX - r.left) / S, vb[1] + (ev.clientY - r.top) / S]; };
@@ -198,11 +199,13 @@ const seg = (k, v, o) => `<div class="row seg">${o.map(([a, l]) => `<button data
 const swatch = (attr, v) => `<div class="sw">${COLORS.map(([l, h]) => `<button ${attr} data-hex="${h}" style="background:${h}" title="${l}" aria-label="${l}" aria-pressed="${h === v}"></button>`).join('')}</div>`;
 
 function kaosHtml() {
-  const col = target === 'all' ? st.color.body : st.color[target];
+  const bagian = [['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', st.neck === 'polo' ? 'Kerah' : 'Leher'], ...(st.cuff ? [['cuff', 'Karet']] : []), ...(st.neck === 'polo' ? [['plak', 'Kancing']] : [])];
+  if (!bagian.some(b => b[0] === target)) target = 'all'; const col = target === 'all' ? st.color.body : warna(st)[target];
   const polo = st.neck === 'polo'; if (!polo) leher = st.neck;
   return `<button class="tgl" role="switch" aria-checked="${polo}" data-kerah="1">${neckIcon('polo')}<span>Kaos berkerah<small>${polo ? 'Aktif: polo dengan kancing' : 'Mati: kaos biasa tanpa kerah'}</small></span><i aria-hidden="true"></i></button>
+      <button class="tgl" role="switch" aria-checked="${st.cuff}" data-karet="1">${karetIcon}<span>Karet lengan<small>${st.cuff ? 'Aktif: ujung lengan pakai rib' : 'Mati: ujung lengan jahit biasa'}</small></span><i aria-hidden="true"></i></button>
       ${polo ? '' : `<h2>Bentuk leher</h2>${seg('neck', st.neck, [['o', neckIcon('o') + 'O-neck'], ['v', neckIcon('v') + 'V-neck']])}`}
-      <h2>Warna</h2>${`<div class="row seg" style="margin-bottom:12px">${[['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', polo ? 'Kerah' : 'Leher']].map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>`}${swatch('data-col', col)}
+      <h2>Warna</h2>${`<div class="row seg${bagian.length > 4 ? ' tiga' : ''}" style="margin-bottom:12px">${bagian.map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>`}${swatch('data-col', col)}
       <label class="f" style="margin-top:14px"><span>Warna lain</span><input type="color" id="i-col" value="${col}"></label>
       <h2>Lengan</h2>${seg('long', st.long, [['false', 'Pendek'], ['true', 'Panjang']])}
       <h2>Potongan</h2>${seg('fit', st.fit, [['slim', 'Slim'], ['reguler', 'Reguler'], ['oversize', 'Oversize']])}
@@ -248,6 +251,7 @@ const mini = s => {
   const b = box({ ...s, type: 'motif' }, G), sl = isSleeve(s.view), p = sl ? [sidePath(G).body, sidePath(G).sleeve] : [sleevePath(G, -1).d, sleevePath(G, 1).d, bodyPath(G, s.view === 'back')], q = bounds(G, s.view);
   return `<svg viewBox="${n(q.x)} ${n(q.y)} ${n(q.w)} ${n(q.h)}" aria-hidden="true">${p.map(d => `<path d="${d}"${sl && s.view === 'left' ? ' transform="scale(-1 1)"' : ''} class="ms"/>`).join('')}<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" rx="1" class="mr"/></svg>`;
 };
+const karetIcon = '<svg viewBox="-24 -4 48 34" aria-hidden="true"><path class="ms" d="M-13 0Q8 -2 15 23L-8 28Q-10 12 -13 10Z"/><path class="mc" d="M14 18L15 23L-8 28L-9 23Z"/></svg>';
 const neckIcon = k => `<svg viewBox="-24 -4 48 34" aria-hidden="true"><path class="ms" d="${bodyPath(geo({ ...st, neck: k, long: false }), false)}"/>${k === 'polo' ? '<path class="mc" d="M-9 -1Q-7 5 0 9L-5 15Q-12 9 -12 1ZM9 -1Q7 5 0 9L5 15Q12 9 12 1ZM0 9V24"/>' : ''}</svg>`;
 const motifs = v => Object.entries(MOTIF).map(([k, m]) => `<button data-m="${k}" aria-pressed="${k === v}"><canvas width="280" height="68" aria-hidden="true"></canvas>${m[0]}</button>`).join('');
 const drawMotifs = (a, b) => document.querySelectorAll('.mot button').forEach(q => { const c = q.querySelector('canvas'); MOTIF[q.dataset.m][1](c.getContext('2d'), 280, 68, a, b); });
@@ -312,7 +316,7 @@ $('#tabs').onclick = ev => { const b = ev.target.closest('[data-tab]'); if (b) {
 $('#tabs').onkeydown = ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (d) { const k = Object.keys(TABS).filter(q => !wide.matches || q !== 'kaos'); tab = k[(k.indexOf(tab) + d + k.length) % k.length]; panel(); ui(); $('#t-' + tab).focus(); } };
 // Tulisan dan logo yang masih memakai warna bawaan ikut berganti gelap atau terang mengikuti kain di bawahnya.
 const setCol = h => {
-  if (target === 'all') st.color = { body: h, sleeve: h, rib: h }; else st.color[target] = h;
+  if (target === 'all') st.color = { body: h, sleeve: h, rib: h, cuff: '', plak: '' }; else st.color[target] = h;
   for (const e of st.els) {
     const light = lum(isSleeve(e.view) ? st.color.sleeve : st.color.body) > .55;
     if (e.logo && e.tintMode === 'putih' && ['', '#17252b'].includes(e.tint)) e.tint = light ? '#17252b' : '';
@@ -325,7 +329,8 @@ main.addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset, e = cur();
   if (d.target) { target = d.target; panel(); }
   else if ('col' in d) { setCol(d.hex); commit(); all(); }
-  else if (d.kerah) { st.neck = st.neck === 'polo' ? leher : 'polo'; commit(); all(); $('[data-kerah]').focus(); }
+  else if (d.karet) { st.cuff = !st.cuff; if (st.cuff) target = 'cuff'; commit(); all(); $('[data-karet]').focus(); }
+  else if (d.kerah) { const k = st.neck === 'polo'; karet[k ? 'polo' : 'kaos'] = st.cuff; st.neck = k ? leher : 'polo'; st.cuff = karet[k ? 'kaos' : 'polo']; commit(); all(); $('[data-kerah]').focus(); }
   else if (d.set) { st[d.set] = d.set === 'long' ? d.val === 'true' : d.val; commit(); all(); $(`[data-set="${d.set}"][data-val="${d.val}"]`)?.focus(); }
   else if (d.s) { slot = d.s; panel(); ui(); $(`[data-s="${d.s}"]`).focus(); }
   else if (d.add) pick(d.add);
@@ -433,7 +438,7 @@ const c3 = $('#c3'), pts = new Map(); let g3 = null;
 function setMode(m) {
   mode = has3d ? m : '2d'; cv.style.display = mode === '2d' ? '' : 'none'; c3.hidden = mode !== '3d'; $('#tip').hidden = mode !== '3d'; $('#spin').hidden = mode !== '3d'; $('#mode').hidden = !has3d;
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode)); zoom = 1; pan = [0, 0]; stage.classList.toggle('flat', mode === '2d');
-  if (mode === '3d') { spin(false); Kaos3D.size(); Kaos3D.face(view, view === 'front' ? -.22 : 0); } base(); thumbs();
+  if (mode === '3d') { spin(false); Kaos3D.size(); Kaos3D.face(view); } base(); thumbs();
 }
 function spin(on) { Kaos3D.o.auto = on; $('#spin').setAttribute('aria-pressed', on); }
 $('#mode').onclick = ev => { const b = ev.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
@@ -464,10 +469,11 @@ c3.addEventListener('pointerup', end3); c3.addEventListener('pointercancel', end
 c3.addEventListener('wheel', ev => { ev.preventDefault(); setZoom(Kaos3D.o.tz * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
 c3.addEventListener('keydown', ev => { if (cur()) return; const d = { ArrowLeft: -.3, ArrowRight: .3 }[ev.key]; if (d) { ev.preventDefault(); spin(false); Kaos3D.o.ty += d; } });
 wide.addEventListener('change', () => { panel(); ui(); });
-try { Kaos3D.init(c3); new ResizeObserver(() => { const small = innerWidth <= 860 || innerHeight <= 500; Kaos3D.o.pad = small ? .3 : .2; Kaos3D.o.shift = small ? -.06 : .08; Kaos3D.size(); }).observe(c3); } catch { has3d = false; toast('Perangkat ini tidak mendukung tampilan 3D, jadi memakai tampilan datar.'); }
+try { Kaos3D.init(c3); new ResizeObserver(() => { const small = innerWidth <= 860 || innerHeight <= 500; Kaos3D.o.pad = small ? .3 : .26; Kaos3D.o.shift = small ? -.06 : .12; Kaos3D.size(); }).observe(c3); } catch { has3d = false; toast('Perangkat ini tidak mendukung tampilan 3D, jadi memakai tampilan datar.'); }
 $('#load').remove(); setMode('3d');
 new ResizeObserver(() => { layout(); ui(); }).observe(cv);
 base(); thumbs(); panel(); btns();
+if (has3d) Kaos3D.loaded().then(() => { base(); thumbs(); });
 (async () => {
   let d = null; try { d = await store(); } catch { /* mulai dari contoh */ }
   try { if (d) st = clean(d); } catch { d = null; }
