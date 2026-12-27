@@ -146,19 +146,29 @@ const Kaos3D = (() => {
     const geser = (p, a, c) => [p[0] + a[0] * c * pc, p[1] + a[1] * c * pc, p[2] + a[2] * c];
     const luar = (p, c) => { for (let i = 0; i < 4; i++) { const f = p[2] < 0 ? -1 : 1; if (p[1] <= m.ridge(p[0], f < 0)) break; const a = arah(p), s = (Math.abs(p[2]) - Math.abs(m.depth(p[0], p[1], f))) * Math.abs(a[2]); if (s >= c) break; p = geser(p, a, Math.min(1.5, c - s)); } return p; };
     for (let i = 0; i <= n; i++) {
-      const h = Math.min(i, n - i), k = q.K[i], sd = i < 8 ? 1 : -1, zf = h < 4 ? m.depth(k[0], k[1], 1) + [.9, 1.1, 1.2, 1][h] : zk[h]; K.push([k[0], k[1], zf]);
-      Nn.push([[k[0] + 3 * sd, k[1] + 5, zf - .65], [k[0] + 4 * sd, k[1] + 7, zf - .8], [k[0] + 4 * sd, k[1] + 9, zf - 1], [k[0] + 4 * sd, k[1] + 12, zf - .9], [k[0] + 5 * sd, 132, .5], [k[0] + 5 * sd, 138, -1.6], [k[0] + 3 * sd, 141, -3.4], [k[0], 143, -4.8], [k[0], 144, -5.2]][h]);
+      const h = Math.min(i, n - i), k = q.K[i], sd = i < 8 ? 1 : -1, zf = h < 4 ? m.depth(k[0], k[1], 1) + [.4, 1, 1.2, 1][h] : zk[h]; K.push([k[0], k[1], zf]);
+      Nn.push([[k[0] - 3 * sd, k[1] + 3, zf - .3], [k[0] + 3 * sd, k[1] + 7, zf - .8], [k[0] + 4 * sd, k[1] + 9, zf - 1], [k[0] + 4 * sd, k[1] + 12, zf - .9], [k[0] + 5 * sd, 132, .5], [k[0] + 5 * sd, 138, -1.6], [k[0] + 3 * sd, 141, -3.4], [k[0], 143, -4.8], [k[0], 144, -5.2]][h]);
     }
     const k = cat(K, S), nn = cat(Nn, S), rapi = L => L.map((p, i) => { const w = Math.min(5, i, S - i), o = [0, 0, 0]; let s = 0; for (let j = -w; j <= w; j++) { const g = Math.exp(-((j / (w || 1) * 1.6) ** 2)); s += g; for (const a of [0, 1, 2]) o[a] += L[i + j][a] * g; } return o.map(v => v / s); });
     const N3 = rapi(tepi(m).map(arah)), ujung = rapi(tepi(m).map((p, i) => geser(p, N3[i], mix(.75, 1.15, sm(Math.min(i, S - i) / 26)))));
-    const lapis = (t, b) => rapi(k.map((p, i) => { const e = ujung[i], o = [(p[0] - m.nc) / pc, p[2] + .5], l = Math.hypot(...o) || 1; return luar([mix(p[0], e[0], t) + o[0] / l * pc * b, mix(p[1], e[1], t), mix(p[2], e[2], t) + o[1] / l * b], .75); }));
+    const rapat = i => mix(.3, 1, sm(Math.min(i, S - i) / 10)); // di dekat kancing daun kerah merapat ke kakinya
+    const lapis = (t, b0) => rapi(k.map((p, i) => { const b = b0 * rapat(i), e = ujung[i], o = [(p[0] - m.nc) / pc, p[2] + .5], l = Math.hypot(...o) || 1; return luar([mix(p[0], e[0], t) + o[0] / l * pc * b, mix(p[1], e[1], t), mix(p[2], e[2], t) + o[1] / l * b], mix(.75 * rapat(i), .75, t)); }));
     const T = [[.05, .3], [.22, .65], [.45, .8], [.7, .55], [.9, .2]].map(q => lapis(...q)), dalam = T[3];
     const cols = k.map((p, i) => {
-      const N_ = nn[i], o = [(p[0] - m.nc) / pc, p[2] + .5], l = Math.hypot(...o) || 1, e = ujung[i], a = N3[i], turun = [(e[0] - dalam[i][0]) / pc, (e[1] - dalam[i][1]) / pc, e[2] - dalam[i][2]], d = Math.hypot(...turun) || 1, td = turun.map(v => v / d), tb = mix(.12, 1, sm((Math.min(i, S - i) - 1) / 12));
+      const N_ = nn[i], o = [(p[0] - m.nc) / pc, p[2] + .5], l = Math.hypot(...o) || 1, e = ujung[i], a = N3[i], turun = [(e[0] - dalam[i][0]) / pc, (e[1] - dalam[i][1]) / pc, e[2] - dalam[i][2]], d = Math.hypot(...turun) || 1, td = turun.map(v => v / d), tb = sm(Math.min(i, S - i) / 12);
       const tebal = geser(geser(e, td, .1 * tb), a, -.17 * tb), bawah = geser(e, a, -.36 * tb), naik = geser(dalam[i], a, -.45 * tb);
       return cat([N_, [mix(N_[0], p[0], .55), mix(N_[1], p[1], .55), mix(N_[2], p[2], .55)], [p[0] - o[0] / l * pc * .16, p[1] + 3, p[2] - o[1] / l * .16], p, ...T.map(q => q[i]), e, tebal, bawah, naik], 48);
     });
-    return mesh(cols[0].map((_, r) => cols.map(c => m.V(c[r][0], c[r][1], c[r][2], { ao: r > 42 ? .3 : r > 38 ? .1 : 0 }))), true);
+    const daun = mesh(cols[0].map((_, r) => cols.map((c, i) => {
+      const v = m.V(c[r][0], c[r][1], c[r][2], { ao: (r > 42 ? .3 : r > 38 ? .1 : 0) * sm(Math.min(i, S - i) / 12) });
+      // Lipatan mengambil cahaya dari tengah daun, bukan dari celah gelap di dalam leher pada foto.
+      if (r >= 12 && r < 24) { const w = .3 * (1 - (r - 12) / 12), a = c[12], b = c[36]; v.F = [v.F[0] + (b[0] - a[0]) * w, v.F[1] + (b[1] - a[1]) * w]; }
+      return v;
+    })), true);
+    // Kaki kerah: pita tipis yang membungkus tepi leher badan, menyambung dua daun di atas kancing.
+    const nk = along(q.neck), J = 90, kaki = [[7, .06], [6, .16], [0, .2], [-4, .14], [-5, 0], [-4, -.14], [2, -.3], [12, -.45]];
+    const pita = mesh(kaki.map(([dy, e]) => [...Array(J + 1)].map((_, j) => { const [x, y] = nk(j / J), w = sm(Math.min(j, J - j) / 14), z = m.depth(x, y + Math.max(0, dy), 1); return m.V(x, y + dy * w, z + e * w, { ao: e < 0 ? .03 : 0 }); })), false);
+    return [daun, pita];
   }
 
   // ---------- adegan ----------
@@ -196,7 +206,7 @@ const Kaos3D = (() => {
       M.inB = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true } }); M.inS = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true, gain: .82 } }); M.rib = kain(cur, 'rib', { side: THREE.DoubleSide, u: { rim: !cur.polo } }); M.ribB = kain(cur, 'inn', { side: THREE.DoubleSide, u: { rim: true } });
       const add = (G, v, back) => { const mt = kain(cur, 'body', { u: { useMap: true } }); M.panels[v] = mt; const q = part(G, mt, back); q.userData.view = v; };
       add(body(cur, 1), 'front', M.inB); add(body(cur, -1), 'back', M.inB); for (const s of [1, -1]) { const { G, view } = sleeve(cur, s); add(G, view, M.inS); }
-      if (cur.polo) part(collar(cur), M.rib); else rib(cur).forEach((G, i) => part(G, i ? M.ribB : M.rib));
+      if (cur.polo) collar(cur).forEach(G => part(G, M.rib)); else rib(cur).forEach((G, i) => part(G, i ? M.ribB : M.rib));
       shadow.position.y = -g.L / 2 - 7; shadow.scale.set(g.W * 1.25, g.W * .7, 1); for (const v in light) delete light[v];
     }
     setCol(M.inB, st.color.body); setCol(M.inS, st.color.sleeve); setCol(M.rib, st.color.rib); setCol(M.ribB, st.color.rib); need = true;
