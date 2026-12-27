@@ -27,7 +27,7 @@ function geo(st, size = st.size) {
   const W = z.w, L = z.l, S = st.long ? z.ls : z.s, O = st.long ? z.lo : z.o;
   const sh = W * (over ? .97 : st.fit === 'slim' ? .89 : .87) / 2, ah = SHOULDER_Y + W * .39;
   const a = (st.long ? 66 : over ? 47 : 42) * Math.PI / 180;
-  const neck = st.neck === 'v' ? 17 : st.neck === 'polo' ? 9 : 10.5;
+  const neck = st.neck === 'v' ? 14.4 : st.neck === 'polo' ? 9 : 10.5;
   return { W, L, S, O, sh, ah, cos: Math.cos(a), sin: Math.sin(a), neck, backNeck: st.neck === 'polo' ? 4 : 3, long: st.long, type: st.neck };
 }
 

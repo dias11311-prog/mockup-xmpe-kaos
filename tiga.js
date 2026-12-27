@@ -45,7 +45,10 @@ const Kaos3D = (() => {
     return o;
   }
 
-  const V_OUT = [[321, 48], [330, 84], [368, 138], [418, 190], [467, 236], [516, 190], [566, 137], [604, 82], [613, 42]], V_IN = [[357, 24], [356, 48], [384, 98], [424, 148], [467, 196], [510, 148], [550, 98], [580, 48], [582, 22]];
+  // Garis V diukur dari foto V-neck referensi; tiap sisi dihaluskan sendiri supaya ujungnya tetap lancip.
+  const vee = (l, r) => [...cat(l, 24), ...cat(r, 24).slice(1)];
+  const V_OUT = vee([[321, 48], [331, 89], [351, 125], [384, 158], [428, 189], [467, 212]], [[467, 212], [506, 189], [550, 157], [583, 123], [603, 86], [613, 42]]);
+  const V_IN = vee([[357, 24], [359, 55], [373, 87], [406, 123], [439, 149], [467, 167]], [[467, 167], [496, 149], [532, 121], [566, 85], [580, 52], [582, 22]]);
   const neckPts = (m, f) => f < 0 ? m.q.rimSeam : m.st.neck === 'v' ? V_OUT : m.q.neck;
 
   function body(m, f) {
@@ -53,7 +56,7 @@ const Kaos3D = (() => {
     const sh = (i, c) => { const t = 1 - Math.cos(PI / 2 * i / K); return c(t); };
     for (let i = 0; i < K; i++) cols.push(sh(i, L)); for (let i = 0; i <= N; i++) { cols.push(nk(i / N)); } for (let i = K - 1; i >= 0; i--) cols.push(sh(i, R));
     const hem = table(q.hem, 0, m.src.w), RR = 120, hemS = (q.hem[0][1] + q.hem.at(-1)[1]) / 2, grid = [];
-    const E = m.polo && f > 0 ? q.E : null;
+    const E = m.polo ? tepi(m).map(p => m.V(...p).p) : null;
     // Tinggi di pola dibaca dari profil garis tengah, supaya baris desain tetap lurus mendatar.
     const mid = [], mx = m.xc(hemS), my = f > 0 ? hem(mx) : m.cy + (hemS - m.cy) * JARAK / (JARAK - m.depth(mx, hemS, -1)); for (let i = 0, d = 0; i <= 160; i++) { const y = mix(low, my, i / 160), p = m.V(m.nc, y, m.depth(m.nc, y, f)).p; if (i) d += len(sub(p, mid[i - 1].p)); mid.push({ p, d }); }
     const flatY = y => { if (y < low) return nd - (low - y) * (low > hi + 4 ? (nd - .4) / (low - hi) : 1 / m.ppc); if (y > my) return g.L + (y - my) / m.ppc * m.k[1]; const i = clamp((y - low) / (my - low) * 160, 0, 159.99), j = Math.floor(i); return mix(nd, g.L, mix(mid[j].d, mid[j + 1].d, i - j) / mid[160].d); };
@@ -61,9 +64,9 @@ const Kaos3D = (() => {
       const Y0 = Math.max(y0, m.tip), u = c === 0 ? -1 : c === cols.length - 1 ? 1 : (x0 - m.xc(Y0)) / m.hw(Y0), col = []; let yb = hemS;
       const xe = m.xc(hemS) + u * m.hw(hemS); if (f > 0) yb = hem(xe); else { const z = m.depth(xe, hemS, -1); yb = m.cy + (hemS - m.cy) * JARAK / (JARAK - z); }
       for (let r = 0; r <= RR; r++) {
-        const y = mix(y0, yb, Math.pow(r / RR, 1.15)), Y = Math.max(y, m.tip), x = r ? m.xc(Y) + u * m.hw(Y) : x0, z = Math.abs(u) === 1 && y >= m.arm ? 0 : m.depth(x, y, f);
-        let ao = 0; if (E) { let n = 1e9; for (const e of E) n = Math.min(n, Math.hypot(e[0] - x, e[1] - y)); ao = .2 * Math.exp(-((n / 15) ** 2)); }
-        const tl = m.st.long ? .75 : .42, h = (y - m.arm) / (hemS - m.arm); ao *= sm(z / 3); if (ao < .01) ao = -.2 * sm((h + .35) / .3) * (1 - sm((h - tl + .3) / .4));
+        const y = mix(y0, yb, Math.pow(r / RR, 1.15)), Y = Math.max(y, m.tip), x = r ? m.xc(Y) + u * m.hw(Y) : x0, z = (!r && (c <= K || c >= cols.length - 1 - K)) || (Math.abs(u) === 1 && y >= m.arm) ? 0 : m.depth(x, y, f);
+        let ao = 0; if (E && y < 300) { const w = m.V(x, y, z).p; let n = 1e9; for (const e of E) n = Math.min(n, len(sub(e, w))); ao = .3 * Math.exp(-((n / 1.5) ** 2)); }
+        const tl = m.st.long ? .75 : .42, h = (y - m.arm) / (hemS - m.arm); if (ao < .01) ao = -.2 * sm((h + .35) / .3) * (1 - sm((h - tl + .3) / .4));
         const v = m.V(x, y, z, { ao }); v.x = x; v.y = y; col.push(v);
       }
       for (const v of col) {
@@ -110,31 +113,52 @@ const Kaos3D = (() => {
   }
 
   function rib(m) {
-    const v = m.st.neck === 'v', N = 72, out = [], prof = [[-.14, -.16], [0, -.05], [.03, .16], [.14, .26], [.5, .3], [.86, .26], [.97, .12], [1, -.1], [.97, -.4], [.7, -.55]];
+    const v = m.st.neck === 'v', N = 72, out = [], prof = [[-.14, -.16], [0, -.05], [.02, .22], [.12, .38], [.5, .46], [.86, .4], [.97, .2], [1, -.1], [.97, -.4], [.7, -.55]];
     const a = along(neckPts(m, 1)), b = along(v ? V_IN : m.q.inner), c0 = along(m.q.rimSeam), d0 = along(m.q.rimTop), X = 7;
     // Rib depan diteruskan sedikit melewati bahu ke belakang, jadi cincin leher tidak terputus.
     const rows = prof.map(([t, e]) => [...Array(N + 1 + 2 * X)].map((_, k) => {
       const i = k - X, past = i < 0 ? -i : i > N ? i - N : 0, side = i < N / 2 ? -1 : 1, g = side < 0 ? past / N : 1 - past / N, p = past ? c0(g) : a(i / N), q = past ? d0(g) : b(i / N), x = mix(p[0], q[0], t), y = mix(p[1], q[1], t);
       const zb = past ? m.depth(p[0], p[1], -1) : m.depth(p[0], p[1], 1) * mix(1, .81, t), dz = past ? -sm(past / 9) : sm(Math.min(i, N - i) / 12), dx = side * Math.sqrt(1 - dz * dz), E = (e < -.1 ? -.1 + (e + .1) * Math.max(0, dz) : e) * (past ? 1.25 - .9 * past / X : mix(.85, 1, sm(Math.min(i, N - i) / 12)));
-      return m.V(x + dx * E * m.ppc, y, zb + dz * E, { ao: v ? .12 * (t <= 0) + .1 * (t > .96) : 0 });
+      return m.V(x + dx * E * m.ppc, y, zb + dz * E, { ao: v ? .2 * (t <= 0) + .1 * (t > .96) : 0 });
     }));
     out.push(mesh(rows, true));
     const c = along(m.q.rimSeam), d = along(m.q.rimTop), pb = [[0, -.05], [.05, -.25], [.5, -.35], [.95, -.25], [1, 0], [.95, .22], [.5, .28], [0, .2]];
-    out.push(mesh(pb.map(([t, e]) => [...Array(N + 1)].map((_, i) => { const p = c(i / N), q = d(i / N), z = m.depth(p[0], p[1], -1); return m.V(mix(p[0], q[0], t), mix(p[1], q[1], t), z + (z < -1 ? .5 * t : 0) + e * Math.sin(PI * i / N), { ao: e < 0 ? .04 : 0 }); })), false));
+    out.push(mesh(pb.map(([t, e]) => [...Array(N + 1)].map((_, i) => { const p = c(i / N), q = d(i / N), z = m.depth(p[0], p[1], -1); return m.V(mix(p[0], q[0], t), mix(p[1], q[1], t), z + (z < -1 ? .5 * t : 0) + e * Math.sin(PI * i / N), {}); })), false));
     return out;
   }
 
-  function collar(m) {
-    const { q } = m, n = 16, half = i => Math.min(i, n - i), zk = [0, 0, 0, 0, 1.3, -.9, -3.7, -5.5, -6.1], ze = [0, 0, 0, 0, 0, -1.5, -4.9, -7.4, -8.3], K = [], E = [], Nn = [];
-    for (let i = 0; i <= n; i++) {
-      const h = half(i), k = q.K[i], e = q.E[i], sd = i < 8 ? 1 : -1, zf = h < 4 ? m.depth(k[0], k[1], 1) + [.9, .9, .9, .7][h] : zk[h]; K.push([k[0], k[1], zf]);
-      E.push([e[0], e[1] + [0, 0, 0, 0, 0, 9, 19, 16, 15][h], h < 5 ? m.depth(e[0], e[1], 1) + .55 : ze[h]]); const inn = [[k[0] + 3 * sd, k[1] + 5, zf - 1], [k[0] + 4 * sd, k[1] + 7, zf - 1], [k[0] + 4 * sd, k[1] + 9, zf - 1], [k[0] + 4 * sd, k[1] + 12, zf - .9], [k[0] + 5 * sd, 132, .5], [k[0] + 5 * sd, 138, -1.6], [k[0] + 3 * sd, 141, -3.4], [k[0], 143, -4.8], [k[0], 144, -5.2]][h]; Nn.push(inn);
-    }
-    const S = 96, k = cat(K, S), e = cat(E, S), nn = cat(Nn, S), cols = k.map((p, i) => {
-      const E_ = e[i], N_ = nn[i], o = [(p[0] - m.nc) / m.ppc, p[2] + .5], l = Math.hypot(...o) || 1, ox = o[0] / l * m.ppc, oz = o[1] / l, at = (t, b) => [mix(p[0], E_[0], t) + ox * b, mix(p[1], E_[1], t), mix(p[2], E_[2], t) + oz * b].map((v, j, q) => j < 2 || q[1] <= m.ridge(q[0], v < 0) ? v : mix(v, v < 0 ? Math.min(v, m.depth(q[0], q[1], -1) - .5) : Math.max(v, m.depth(q[0], q[1], 1) + .4), sm((Math.abs(v) - .3) / 3)));
-      return cat([N_, [mix(N_[0], p[0], .55), mix(N_[1], p[1], .55), mix(N_[2], p[2], .55)], [p[0] - ox * .12, p[1] + 3, p[2] - oz * .12], p, at(.06, .3), at(.3, .5), at(.62, .4), at(.95, .1), at(1, 0), [E_[0] - ox * .15, E_[1] - 2, at(1, 0)[2] - oz * .3]], 34);
+  // Garis ujung daun kerah di permukaan kain: dari lancip depan, lewat bahu, ke tengkuk.
+  function tepi(m) {
+    if (m.tepi) return m.tepi; const E = m.q.E, n = 16, zs = { 4: 1.6, 5: -1.2, 6: -4 }, xs = { 4: 297, 5: 301, 6: 317, 7: 352 };
+    const pts = [...Array(n + 1)].map((_, i) => {
+      const h = Math.min(i, n - i), kan = i > 8, x = xs[h] ? (kan ? 2 * m.nc - xs[h] : xs[h]) : E[i][0];
+      if (zs[h] === undefined) { const y = h >= 7 ? 131 : E[i][1]; return [x, y, m.depth(x, y, h >= 7 ? -1 : 1)]; }
+      const f = zs[h] < 0 ? -1 : 1; let lo = m.ridge(x, f < 0), hi = lo + 120; for (let j = 0; j < 20; j++) { const c = (lo + hi) / 2; Math.abs(m.depth(x, c, f)) > Math.abs(zs[h]) ? hi = c : lo = c; } return [x, lo, zs[h]];
     });
-    return mesh(cols[0].map((_, r) => cols.map((c, i) => m.V(c[r][0], c[r][1], c[r][2], { ao: r > 31 ? .14 : 0 }))), true);
+    return m.tepi = cat(pts, 96);
+  }
+
+  // Kerah polo: tegak di leher, melipat di puncak, lalu daunnya jatuh ke luar dengan jarak dari badan.
+  function collar(m) {
+    const { q } = m, n = 16, S = 96, zk = [0, 0, 0, 0, 1.3, -.9, -3.7, -5.5, -6.1], K = [], Nn = [], pc = m.ppc;
+    // Arah keluar permukaan kain, satuan cm (y ke bawah seperti foto).
+    const arah = ([x, y, z]) => { const f = z < 0 ? -1 : 1, R = m.ridge(x, f < 0), Y = Math.max(y, R + 3), D = (a, b) => Math.abs(m.depth(a, b, f)), gx = (D(x + 3, Y) - D(x - 3, Y)) / 6 * pc, gy = (D(x, Y + 2) - D(x, Y - 2)) / 4 * pc, l = Math.hypot(gx, gy, 1); return [-gx / l, -gy / l, f / l]; };
+    const geser = (p, a, c) => [p[0] + a[0] * c * pc, p[1] + a[1] * c * pc, p[2] + a[2] * c];
+    const luar = (p, c) => { for (let i = 0; i < 4; i++) { const f = p[2] < 0 ? -1 : 1; if (p[1] <= m.ridge(p[0], f < 0)) break; const a = arah(p), s = (Math.abs(p[2]) - Math.abs(m.depth(p[0], p[1], f))) * Math.abs(a[2]); if (s >= c) break; p = geser(p, a, Math.min(1.5, c - s)); } return p; };
+    for (let i = 0; i <= n; i++) {
+      const h = Math.min(i, n - i), k = q.K[i], sd = i < 8 ? 1 : -1, zf = h < 4 ? m.depth(k[0], k[1], 1) + [.9, 1.1, 1.2, 1][h] : zk[h]; K.push([k[0], k[1], zf]);
+      Nn.push([[k[0] + 3 * sd, k[1] + 5, zf - .65], [k[0] + 4 * sd, k[1] + 7, zf - .8], [k[0] + 4 * sd, k[1] + 9, zf - 1], [k[0] + 4 * sd, k[1] + 12, zf - .9], [k[0] + 5 * sd, 132, .5], [k[0] + 5 * sd, 138, -1.6], [k[0] + 3 * sd, 141, -3.4], [k[0], 143, -4.8], [k[0], 144, -5.2]][h]);
+    }
+    const k = cat(K, S), nn = cat(Nn, S), rapi = L => L.map((p, i) => { const w = Math.min(5, i, S - i), o = [0, 0, 0]; let s = 0; for (let j = -w; j <= w; j++) { const g = Math.exp(-((j / (w || 1) * 1.6) ** 2)); s += g; for (const a of [0, 1, 2]) o[a] += L[i + j][a] * g; } return o.map(v => v / s); });
+    const N3 = rapi(tepi(m).map(arah)), ujung = rapi(tepi(m).map((p, i) => geser(p, N3[i], mix(.75, 1.15, sm(Math.min(i, S - i) / 26)))));
+    const lapis = (t, b) => rapi(k.map((p, i) => { const e = ujung[i], o = [(p[0] - m.nc) / pc, p[2] + .5], l = Math.hypot(...o) || 1; return luar([mix(p[0], e[0], t) + o[0] / l * pc * b, mix(p[1], e[1], t), mix(p[2], e[2], t) + o[1] / l * b], .75); }));
+    const T = [[.05, .3], [.22, .65], [.45, .8], [.7, .55], [.9, .2]].map(q => lapis(...q)), dalam = T[3];
+    const cols = k.map((p, i) => {
+      const N_ = nn[i], o = [(p[0] - m.nc) / pc, p[2] + .5], l = Math.hypot(...o) || 1, e = ujung[i], a = N3[i], turun = [(e[0] - dalam[i][0]) / pc, (e[1] - dalam[i][1]) / pc, e[2] - dalam[i][2]], d = Math.hypot(...turun) || 1, td = turun.map(v => v / d), tb = mix(.12, 1, sm((Math.min(i, S - i) - 1) / 12));
+      const tebal = geser(geser(e, td, .1 * tb), a, -.17 * tb), bawah = geser(e, a, -.36 * tb), naik = geser(dalam[i], a, -.45 * tb);
+      return cat([N_, [mix(N_[0], p[0], .55), mix(N_[1], p[1], .55), mix(N_[2], p[2], .55)], [p[0] - o[0] / l * pc * .16, p[1] + 3, p[2] - o[1] / l * .16], p, ...T.map(q => q[i]), e, tebal, bawah, naik], 48);
+    });
+    return mesh(cols[0].map((_, r) => cols.map(c => m.V(c[r][0], c[r][1], c[r][2], { ao: r > 42 ? .3 : r > 38 ? .1 : 0 }))), true);
   }
 
   // ---------- adegan ----------
@@ -142,10 +166,10 @@ const Kaos3D = (() => {
   const o = { yaw: 0, pitch: .02, zoom: 1, ty: 0, tp: .02, tz: 1, auto: false, pad: 0, shift: .55 };
   const VERT = 'attribute vec2 fA, bA; attribute float ao; uniform bool flat2; varying vec2 vU, vF, vB; varying vec3 vN; varying float vA; void main(){ vU = uv; vF = fA; vB = bA; vN = normal; vA = ao; gl_Position = flat2 ? vec4(uv * 2. - 1., 0., 1.) : projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
   // Di permukaan yang menghadap kamera foto dipakai bayangan asli; di sisi samping, yang tidak ada di foto, cahayanya dihitung.
-  const FRAG = `precision highp float; varying vec2 vU, vF, vB; varying vec3 vN; varying float vA; uniform sampler2D map, tF, tB; uniform vec4 cF, cB; uniform vec3 color; uniform bool useMap, flat2, inside; uniform float gain;
+  const FRAG = `precision highp float; varying vec2 vU, vF, vB; varying vec3 vN; varying float vA; uniform sampler2D map, tF, tB; uniform vec4 cF, cB; uniform vec3 color; uniform bool useMap, flat2, inside, rim; uniform float gain;
     float pick(sampler2D t, vec2 p, vec4 c){ vec2 u = (p - c.xy) / c.zw; return texture2D(t, vec2(u.x, 1. - u.y)).r; }
     float soft(sampler2D t, vec2 p, vec4 c){ float d = c.z * .02, s = 0.; for (int i = -2; i <= 2; i++) s += pick(t, p + vec2(d * float(i), d * 1.7), c) + pick(t, p + vec2(d * float(i), -d * 1.7), c); return s / 10.; }
-    void main(){ vec3 n = normalize(vN); if (inside) n = -n; float syn = .5 * (soft(tF, vF, cF) + soft(tB, vB, cB)) + .05 * max(n.y, -.6), w = smoothstep(.08, .5, abs(n.z)); syn *= (.92 + .08 * abs(n.x)) * (1. + min(vA, 0.)); float ph = n.z > 0. ? pick(tF, vF, cF) : pick(tB, vB, cB);
+    void main(){ vec3 n = normalize(vN); if (inside) n = -n; float sB = soft(tB, vB, cB), syn = .5 * ((rim ? sB : soft(tF, vF, cF)) + sB) + .05 * max(n.y, -.6), w = smoothstep(.08, .5, abs(n.z)); syn *= (.92 + .08 * abs(n.x)) * (1. + min(vA, 0.)); float ph = n.z > 0. ? pick(tF, vF, cF) : pick(tB, vB, cB);
       float L = (inside ? mix(syn * .82, ph, smoothstep(0., .5, n.z)) : mix(syn, ph, w)) * (1. - max(vA, 0.)); if (flat2) { gl_FragColor = vec4(1., 0., 0., clamp(1. - L / .9, 0., 1.)); return; }
       vec3 c = useMap ? texture2D(map, vU).rgb : color; float y = dot(c, vec3(.299, .587, .114)); gl_FragColor = vec4(c * L * gain + (1. - y) * .13 * smoothstep(.55, 1., L), 1.); }`;
   const photos = {};
@@ -159,7 +183,7 @@ const Kaos3D = (() => {
   }
   const blankTex = () => M.blank ||= new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   function kain(m, kind, p = {}) {
-    const s = m.src, full = [0, 0, s.w, s.h], v = kind === 'rib' && m.st.neck === 'v' ? 'body' : kind, F = s[v] , B = m.polo ? kind === 'rib' ? s.ribb : s.back : s.body, u = { map: { value: blankTex() }, color: { value: new THREE.Vector3(1, 1, 1) }, useMap: { value: false }, tF: { value: photo(F) }, tB: { value: photo(B) }, cF: { value: new THREE.Vector4(...(v === 'body' ? full : s.crop)) }, cB: { value: new THREE.Vector4(...(m.polo ? kind === 'rib' ? s.cropb : [0, 0, s.bw, s.bh] : full)) }, gain: { value: 1 }, flat2: { value: false }, inside: { value: false } };
+    const s = m.src, full = [0, 0, s.w, s.h], v = kind === 'rib' && m.st.neck === 'v' ? 'body' : kind, F = s[v] , B = m.polo ? kind === 'rib' ? s.ribb : s.back : s.body, u = { map: { value: blankTex() }, color: { value: new THREE.Vector3(1, 1, 1) }, useMap: { value: false }, tF: { value: photo(F) }, tB: { value: photo(B) }, cF: { value: new THREE.Vector4(...(v === 'body' ? full : s.crop)) }, cB: { value: new THREE.Vector4(...(m.polo ? kind === 'rib' ? s.cropb : [0, 0, s.bw, s.bh] : full)) }, gain: { value: 1 }, flat2: { value: false }, inside: { value: false }, rim: { value: false } };
     for (const n in p.u || {}) u[n].value = p.u[n]; return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, side: p.side ?? THREE.FrontSide });
   }
   const setCol = (m, h) => { const [r, g, b] = rgb(h); m.uniforms.color.value.set(r / 255, g / 255, b / 255); };
@@ -169,7 +193,7 @@ const Kaos3D = (() => {
     if (k !== key) {
       key = k; if (root) { scene.remove(root); root.traverse(q => { q.geometry?.dispose(); q.material?.dispose(); }); } root = new THREE.Group(); scene.add(root);
       cur = model(st); const g = cur.g; M.panels = {}; for (const t of Object.values(tex)) t.t.dispose(); tex = {};
-      M.inB = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true } }); M.inS = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true, gain: .82 } }); M.rib = kain(cur, 'rib', { side: THREE.DoubleSide }); M.ribB = kain(cur, 'inn', { side: THREE.DoubleSide });
+      M.inB = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true } }); M.inS = kain(cur, 'inn', { side: THREE.BackSide, u: { inside: true, gain: .82 } }); M.rib = kain(cur, 'rib', { side: THREE.DoubleSide, u: { rim: !cur.polo } }); M.ribB = kain(cur, 'inn', { side: THREE.DoubleSide, u: { rim: true } });
       const add = (G, v, back) => { const mt = kain(cur, 'body', { u: { useMap: true } }); M.panels[v] = mt; const q = part(G, mt, back); q.userData.view = v; };
       add(body(cur, 1), 'front', M.inB); add(body(cur, -1), 'back', M.inB); for (const s of [1, -1]) { const { G, view } = sleeve(cur, s); add(G, view, M.inS); }
       if (cur.polo) part(collar(cur), M.rib); else rib(cur).forEach((G, i) => part(G, i ? M.ribB : M.rib));
@@ -254,7 +278,9 @@ const Kaos3D = (() => {
     if (!u.tF.value.image || !u.tB.value.image) return ''; root.children.forEach(q => q.visible = q === m); shadow.visible = false; u.flat2.value = true; m.material.side = THREE.DoubleSide; m.frustumCulled = false; const old = R.getClearAlpha(); R.setClearAlpha(0); R.setRenderTarget(rt); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(rt, 0, 0, w, h, px); R.setRenderTarget(null); R.setClearAlpha(old); rt.dispose();
     root.children.forEach((q, i) => q.visible = vis[i]); shadow.visible = true; u.flat2.value = false; m.material.side = s; m.frustumCulled = cc; need = true;
     const c = mk(w, h), x = c.getContext('2d'), im = x.createImageData(w, h); for (let y = 0; y < h; y++) im.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); // Tepi yang tidak tertutup jaring diisi dari piksel terdekat di baris yang sama.
-    for (let y = 0; y < h; y++) { const D = im.data, at = i => (y * w + i) * 4; for (const [a, z, s] of [[w >> 1, w, 1], [w >> 1, -1, -1]]) { let q = 0; for (let i = a; i !== z; i += s) { const k = at(i); if (D[k]) q = D[k + 3]; else D[k + 3] = q; } } for (let i = 0; i < w; i++) D[at(i)] = 0; }
+    const D = im.data, isi = []; for (let y = 0; y < h; y++) { const at = i => (y * w + i) * 4; for (const [a, z, s] of [[w >> 1, w, 1], [w >> 1, -1, -1]]) { let q = 0; for (let i = a; i !== z; i += s) { const k = at(i); if (D[k]) q = D[k + 3]; else { D[k + 3] = q; isi.push(k); } } } for (let i = 0; i < w; i++) D[at(i)] = 0; }
+    // Isian itu diratakan ke atas dan bawah supaya tidak jadi garis-garis.
+    const asal = D.slice(); for (const k of isi) { let s = 0, c = 0; for (let j = -26; j <= 26; j += 2) { const q = k + j * w * 4 + 3; if (q > 0 && q < asal.length) { s += asal[q]; c++; } } D[k + 3] = s / c; }
     x.putImageData(im, 0, 0); return light[v] = { url: c.toDataURL('image/png'), ...b };
   }
   const ready = () => Promise.all([FOTO.tee, FOTO.polo].flatMap(f => ['body', 'rib', 'inn', 'back', 'ribb'].filter(k => f[k]).map(k => photo(f[k]).ready))).then(() => { siap = need = true; });
