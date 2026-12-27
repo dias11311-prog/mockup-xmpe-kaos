@@ -4,22 +4,23 @@ const Kaos3D = (() => {
   const bez = (a, b, c, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
   const lookup = pts => y => { if (y <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (y <= pts[i][0]) { const [a, p] = pts[i - 1], [b, q] = pts[i]; return b === a ? q : mix(p, q, (y - a) / (b - a)); } return pts.at(-1)[1]; };
 
-  // Profil bahu: permukaan mulai mendatar di puncak bahu lalu membelok turun ke dada.
-  const PROF = (() => { const N = 200, z = [0], d = [0]; for (let i = 1; i <= N; i++) { const g = PI / 2 * Math.pow((i - .5) / N, .42); z.push(z[i - 1] + Math.cos(g) / N); d.push(d[i - 1] + Math.sin(g) / N); } return { z, d, N, I: z[N] }; })();
-  const prof = (k, q) => { q = clamp(q, 0, 1) * PROF.N; const i = Math.min(PROF.N - 1, Math.floor(q)); return mix(PROF[k][i], PROF[k][i + 1], q - i); };
+  // Profil bahu: mendatar di puncak bahu lalu melengkung halus ke dada, jadi depan dan belakang menyambung tanpa sudut.
+  // Kemiringan awal (rad) membuat leher depan lebih rendah daripada leher belakang.
+  const curve = tilt => { const N = 200, z = [0], d = [0]; for (let i = 1; i <= N; i++) { const g = tilt + (PI / 2 - tilt) * (1 - Math.pow(1 - (i - .5) / N, 3)); z.push(z[i - 1] + Math.cos(g) / N); d.push(d[i - 1] + Math.sin(g) / N); } return { z, d, N, I: z[N] }; }, PROF = curve(0), SIDE = { 1: curve(.24), '-1': curve(-.24) };
+  const prof = (k, q, PROF_ = PROF) => { q = clamp(q, 0, 1) * PROF.N; const i = Math.min(PROF.N - 1, Math.floor(q)); return mix(PROF_[k][i], PROF_[k][i + 1], q - i); };
 
   function model(st) {
     const g = geo(st), { W, L, sh, ah } = g, NK = 10.4, h = W / 2, over = st.fit === 'oversize';
     const arm = lookup([...Array(41)].map((_, i) => { const t = i / 40; return [bez(SHOULDER_Y, ah - 13, ah - 5, ah, t), bez(sh, sh - 2.2, sh - 1.6, h, t)]; }));
     const side = lookup([...Array(31)].map((_, i) => { const t = i / 30; return [bez(ah, ah + 12, L - 18, L + 1, t), bez(h, h - .9, h - .7, h - .1, t)]; }));
     const w = y => y <= SHOULDER_Y ? sh : y < ah ? arm(y) : side(y);
-    const Q = y => y <= SHOULDER_Y ? sh : y < ah ? mix(sh, h, Math.sin(Math.min(1, (y - SHOULDER_Y) / (ah - SHOULDER_Y) * 1.5) * PI / 2)) : side(y);
+    const Q = y => y <= SHOULDER_Y ? sh / .6 : y < ah ? h + (sh / .6 - h) * Math.pow(1 - (y - SHOULDER_Y) / (ah - SHOULDER_Y), 1.5) : side(y);
     const ridge = s => s > NK ? .4 + (s - NK) / (sh - NK) * (SHOULDER_Y - .4) : .4 - 2.2 * (1 - (s / NK) ** 2);
     const B = { 1: W * (over ? .285 : .295), '-1': W * (over ? .25 : .262) };
     // Ketebalan badan per ketinggian: dada menonjol sedikit, pinggang belakang masuk.
     const depth = (y, f) => f > 0 ? 1 + .07 * Math.exp(-(((y - ah + 1) / 9) ** 2)) - .09 * sm((y - ah) / 24) : 1 + .05 * Math.exp(-(((y - ah + 5) / 9) ** 2)) - .13 * Math.exp(-(((y - L * .62) / 13) ** 2));
     const A = lookup([...Array(170)].map((_, i) => {
-      const y = i * (L + 4) / 169, r = clamp((y - SHOULDER_Y + 1.5) / 17, 0, 1), b = (B[1] * depth(y, 1) + B[-1] * depth(y, -1)) / 2 * prof('z', r) / PROF.I, q = Q(y);
+      const y = i * (L + 4) / 169, LB = (B[1] + B[-1]) / 2 / PROF.I, b = LB * (depth(y, 1) + depth(y, -1)) / 2 * prof('z', Math.max(0, y - 2) / LB), q = Q(y);
       let lo = 0, hi = q; for (let k = 0; k < 24; k++) { const a = (lo + hi) / 2, p = PI / 4 * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))); p / 1 > q ? hi = a : lo = a; }
       return [y, Math.max(lo, q * .62)];
     }));
@@ -35,7 +36,7 @@ const Kaos3D = (() => {
     const elev = L / 2;
     // s = posisi datar dengan arah X dunia, f = 1 depan / -1 belakang.
     function F(s, y, f, lift = 0) {
-      const as = Math.abs(s), q = Q(y), a = A(y), l = Math.max(0, y - ridge(Math.min(as, sh))), Bf = B[f], LR = Bf / PROF.I, z0 = LR * prof('z', l / LR), LM = (B[1] + B[-1]) / 2 / PROF.I, dr = l < LM ? LM * prof('d', l / LM) : LM * PROF.d[PROF.N] + l - LM;
+      const as = Math.abs(s), q = Q(y), a = A(y), l = Math.max(0, y - ridge(Math.min(as, sh))), Bf = B[f], SP = SIDE[f], LR = Bf / SP.I, z0 = LR * prof('z', l / LR, SP), LM = (B[1] + B[-1]) / 2 / PROF.I, d0 = l < LM ? LM * prof('d', l / LM) : LM * PROF.d[PROF.N] + l - LM, dr = d0 + (LR * prof('d', l / LR, SP) - d0) * (1 - sm((l - 5) / 18));
       const fr = clamp(as / q, 0, 1), bm = Math.max(.01, z0), N = 20; let len = 0, tot = 0; const c = [0];
       for (let i = 1; i <= N; i++) { const t = (i - .5) / N * PI / 2; tot += Math.hypot(a * Math.cos(t), bm * Math.sin(t)); c.push(tot); }
       len = fr * tot; let i = 1; while (i < N && c[i] < len) i++; const th = (i - 1 + (len - c[i - 1]) / (c[i] - c[i - 1])) / N * PI / 2;
@@ -44,11 +45,11 @@ const Kaos3D = (() => {
       const e = fold(s, y, T, f) * sm(l / 8) + lift;
       return [sg * (X + nx * e), elev - (Math.min(ridge(Math.min(as, sh)), y) + dr) + 3, f * (z + nz * e) - 1 + (y / L) * 1.2];
     }
-    return { g, W, L, sh, ah, NK, w, Q, F, st };
+    return { g, W, L, sh, ah, NK, w, Q, F, st, ridge };
   }
 
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-  function normalF(m, s, y, f) { const e = .35, q = m.Q(y) - .4, s0 = clamp(s, -q, q); return unit(cross(sub(m.F(s0, y + e, f), m.F(s0, y - e, f)), sub(m.F(s0 + e, y, f), m.F(s0 - e, y, f)))).map(v => v * f); }
+  function normalF(m, s, y, f) { const e = .35, q = m.Q(y) - .4, s0 = clamp(s, -q, q); y = Math.max(y, m.ridge(Math.min(Math.abs(s0) + e, m.sh)) + e); return unit(cross(sub(m.F(s0, y + e, f), m.F(s0, y - e, f)), sub(m.F(s0 + e, y, f), m.F(s0 - e, y, f)))).map(v => v * f); }
 
   // grid: rows x cols titik [p, n?, uv]; flip membalik arah muka.
   function mesh(rows, flip) {
@@ -61,7 +62,7 @@ const Kaos3D = (() => {
 
   function neckCurve(m, f) { // titik datar dari kanan dunia (+) ke kiri (-)
     const d = f > 0 ? m.g.neck : m.g.backNeck, NK = m.NK, v = m.g.type === 'v' && f > 0, out = [], N = 26;
-    for (let i = 0; i <= N; i++) { const t = i / N; out.push(f < 0 ? [bez(NK, 7.5, 4, 0, t), bez(.4, d * .85, d, d, t)] : v ? [bez(NK, 9, 4.5, 0, t), bez(.4, 5, d - 4.5, d, t)] : [bez(NK, 10, 5.6, 0, t), bez(.4, d * .7, d, d, t)]); }
+    for (let i = 0; i <= N; i++) { const t = i / N; out.push(f < 0 ? [bez(NK, 10.4, 6.4, 0, t), bez(.4, d * .92, d, d, t)] : v ? [bez(NK, 9, 4.5, 0, t), bez(.4, 5, d - 4.5, d, t)] : [bez(NK, 10, 5.6, 0, t), bez(.4, d * .7, d, d, t)]); }
     return [...out, ...out.slice(0, -1).reverse().map(([x, y]) => [-x, y])];
   }
   const panelBox = (g, v) => isSleeve(v) ? { x: -g.O * 1.35, y: SHOULDER_Y - .5, w: g.O * 2.7, h: g.S + 1 } : { x: -g.W / 2 - 1, y: -1, w: g.W + 2, h: g.L + 2.5 };
@@ -78,15 +79,18 @@ const Kaos3D = (() => {
   }
 
   function sleeve(m, sg) { // sg = 1 sisi +X (lengan kiri pemakai)
-    const { S, O, long } = m.g, view = sg > 0 ? 'left' : 'right', bx = panelBox(m.g, view), T = m.F(sg * m.sh, SHOULDER_Y, 1), ang = (long ? 69 : m.st.fit === 'oversize' ? 54 : 52) * PI / 180;
+    const { S, O, long } = m.g, view = sg > 0 ? 'left' : 'right', bx = panelBox(m.g, view), T = m.F(sg * m.sh, SHOULDER_Y, 1), ang = (long ? 69 : m.st.fit === 'oversize' ? 60 : 62) * PI / 180;
     const dir = [sg * Math.cos(ang), -Math.sin(ang), 0], up = [sg * Math.sin(ang), Math.cos(ang), 0], per = O / PI, r1 = per * .97, r2 = per * 1.05;
     const C = add(add(T, dir, S), up, -r1); if (long) C[2] += 7;
     const cap = clamp(S - (long ? 45 : 9), 8, 16), root = O * 1.22, fw = long ? unit([dir[0], dir[1], .28]) : dir;
+    // Titik lubang lengan disebar rata menurut panjang busur supaya desain di lengan tidak tertarik.
+    const hole = [[0, SHOULDER_Y]]; for (let i = 1, a = m.F(sg * m.sh, SHOULDER_Y, 1); i <= 120; i++) { const y = mix(SHOULDER_Y, m.ah, 1 - (1 - i / 120) ** 2), b = m.F(sg * m.w(y), y, 1); hole.push([hole[i - 1][0] + Math.hypot(...sub(a, b)), y]); a = b; }
+    const total = hole.at(-1)[0], holeY = lookup(hole);
     const P = (t, ph, f) => {
-      const y = SHOULDER_Y + (m.ah - SHOULDER_Y) * (1 - Math.cos(PI * ph)) / 2, R = m.F(sg * m.w(y), y, f), rg = add(add(C, up, r1 * Math.cos(PI * ph)), [0, 0, 1], f * r2 * Math.sin(PI * ph));
-      const len = Math.hypot(...sub(rg, R)), k = (1 + Math.cos(PI * ph)) / 2, d0 = unit([sg * mix(.7, .84, k), mix(-.7, -.54, k), f * .22 * Math.sin(PI * ph)]), t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2;
+      const y = holeY(ph * total), R = m.F(sg * m.w(y), y, f), rg = add(add(C, up, r1 * Math.cos(PI * ph)), [0, 0, 1], f * r2 * Math.sin(PI * ph));
+      const len = Math.hypot(...sub(rg, R)), k = (1 + Math.cos(PI * ph)) / 2, d0 = unit([sg * mix(.62, .93, k), mix(-.78, -.37, k), f * -.12 * Math.sin(PI * ph)]), t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2;
       const p = [0, 1, 2].map(i => h1 * R[i] + h2 * d0[i] * len * .95 + h3 * rg[i] + h4 * fw[i] * len * .95);
-      const v = t * S, q = Math.sin(PI * ph) * f, e = sm(t * 5) * (1 - .5 * sm(t * 6 - 5)) * (long ? .3 * Math.sin(v * .75 + q * 2.4) * sm((v - 14) / 12) + .24 * Math.sin(v * 1.3 - ph * 5 + q) * sm((v - 38) / 8) : .32 * Math.sin(ph * 9 + v * .22 + q) * t + .22 * Math.sin(v * .5 + q * 3));
+      const v = t * S, q = Math.sin(PI * ph) * f, e = sm(t * 5) * (1 - .5 * sm(t * 6 - 5)) * (long ? .3 * Math.sin(v * .75 + q * 2.4) * sm((v - 14) / 12) + .24 * Math.sin(v * 1.3 + q * 3) * sm((v - 38) / 8) : .32 * Math.cos(ph * 9) * Math.sin(v * .22 + q + 1) * t + .22 * Math.sin(v * .5 + q * 3));
       const rad = unit(add([up[0] * Math.cos(PI * ph), up[1] * Math.cos(PI * ph), 0], [0, 0, 1], f * Math.sin(PI * ph))); return add(p, rad, e + sm(t * 5) * sm((1 - t) * 2) * .75);
     };
     const NR = long ? 90 : 44, NC = 30, rows = [], full = a => { const ph = Math.abs(a), f = a >= 0 ? 1 : -1; return [ph, f]; };
@@ -98,7 +102,7 @@ const Kaos3D = (() => {
 
   function rib(m) {
     const prof = [[0, -.1], [0, .2], [.12, .34], [.5, .4], [.86, .34], [1, .12], [1.02, -.2], [.8, -.35]], out = [], v = m.g.type === 'v';
-    const inner = f => { const y0 = -.6, d = (f > 0 ? m.g.neck - (v ? 2.6 : 2.1) : m.g.backNeck - 2.1), N = 26, o = []; for (let i = 0; i <= N; i++) { const t = i / N; o.push(f < 0 ? [bez(8.4, 6, 3, 0, t), bez(y0, d * .75, d, d, t)] : v ? [bez(8.4, 7.4, 3.6, 0, t), bez(y0, 3.4, d - 4, d, t)] : [bez(8.4, 8, 4.6, 0, t), bez(y0, m.g.neck * .52, d, d, t)]); } return [...o, ...o.slice(0, -1).reverse().map(([x, y]) => [-x, y])]; };
+    const inner = f => { const y0 = -.42, d = (f > 0 ? m.g.neck - (v ? 2.6 : 2.1) : m.g.backNeck - 2.1), N = 26, o = []; for (let i = 0; i <= N; i++) { const t = i / N; o.push(f < 0 ? [bez(8.4, 8.4, 5.2, 0, t), bez(y0, d * .9, d, d, t)] : v ? [bez(8.4, 7.4, 3.6, 0, t), bez(y0, 3.4, d - 4, d, t)] : [bez(8.4, 8, 4.6, 0, t), bez(y0, m.g.neck * .52, d, d, t)]); } return [...o, ...o.slice(0, -1).reverse().map(([x, y]) => [-x, y])]; };
     for (const f of [1, -1]) {
       const a = neckCurve(m, f), b = inner(f); let len = 0, last;
       const rows = a.map((p, i) => { const q = b[i], P0 = m.F(p[0], p[1], f), P1 = m.F(q[0], q[1], f), k = i === 0 || i === a.length - 1, n0 = k ? [Math.sign(p[0]) * .35, .94, 0] : normalF(m, p[0], p[1] + .6, f); if (last) len += Math.hypot(...sub(P0, last)); last = P0; return prof.map(([t, e], j) => ({ p: add([0, 1, 2].map(z => mix(P0[z], P1[z], t)), unit(n0), e), uv: [len / 1.1, j / 7] })); });

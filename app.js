@@ -447,7 +447,7 @@ c3.addEventListener('pointermove', ev => {
   pts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (!g3) return; const dx = ev.clientX - (g3.c?.[0] || 0), dy = ev.clientY - (g3.c?.[1] || 0);
   if (g3.k === 'pinch') { if (pts.size === 2) { const [a, b] = [...pts.values()]; setZoom(g3.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / g3.d); } return; }
   if (Math.hypot(dx, dy) > 5) g3.go = 1; if (!g3.go) return;
-  if (g3.k === 'turn') { c3.style.cursor = 'grabbing'; Kaos3D.o.ty = g3.y - dx * .0085; Kaos3D.o.tp = clamp(g3.p + dy * .006, -.45, .9); return; }
+  if (g3.k === 'turn') { c3.style.cursor = 'grabbing'; Kaos3D.o.ty = g3.y - dx * .0085; Kaos3D.o.tp = clamp(g3.p + dy * .006, -.35, .58); return; }
   const { e, o, h } = g3, q = Kaos3D.hit(ev.clientX, ev.clientY); if (sel !== e.id) { sel = e.id; tab = 'desain'; adding = ''; if (e.view !== view) setView(e.view, true); sel = e.id; panel(); }
   if (!q || q.view !== e.view) return;
   if (!e.full) { e.x = clamp(r1(o.x + q.x - h.x), -45, 45); if (Math.abs(e.x) < .7) e.x = 0; } e.y = clamp(r1(o.y + (q.y - h.y) * (e.anchor === 'top' ? 1 : -1)), -8, 90); if (e.full && Math.abs(e.y) < .8) e.y = 0; paint3(); fill();
@@ -461,7 +461,7 @@ c3.addEventListener('pointerup', end3); c3.addEventListener('pointercancel', end
 c3.addEventListener('wheel', ev => { ev.preventDefault(); setZoom(Kaos3D.o.tz * (ev.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
 c3.addEventListener('keydown', ev => { if (cur()) return; const d = { ArrowLeft: -.3, ArrowRight: .3 }[ev.key]; if (d) { ev.preventDefault(); spin(false); Kaos3D.o.ty += d; } });
 wide.addEventListener('change', () => { panel(); ui(); });
-try { Kaos3D.init(c3); new ResizeObserver(() => { const small = innerWidth <= 860 || innerHeight <= 500; Kaos3D.o.pad = small ? .3 : .2; Kaos3D.o.shift = small ? .08 : .55; Kaos3D.size(); }).observe(c3); } catch { has3d = false; toast('Perangkat ini tidak mendukung tampilan 3D, jadi memakai tampilan datar.'); }
+try { Kaos3D.init(c3); new ResizeObserver(() => { const small = innerWidth <= 860 || innerHeight <= 500; Kaos3D.o.pad = small ? .3 : .2; Kaos3D.o.shift = small ? -.06 : .55; Kaos3D.size(); }).observe(c3); } catch { has3d = false; toast('Perangkat ini tidak mendukung tampilan 3D, jadi memakai tampilan datar.'); }
 $('#load').remove(); setMode('3d');
 new ResizeObserver(() => { layout(); ui(); }).observe(cv);
 base(); thumbs(); panel(); btns();
