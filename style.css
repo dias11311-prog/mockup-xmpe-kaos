@@ -28,46 +28,49 @@ header h1{margin:0;line-height:0}header h1 img{display:block;width:95px;height:4
 #menu{border-color:var(--edge)}
 .acts #dl{padding:8px 22px;background:var(--orange);color:#1d1206;font-weight:700}.acts #dl:hover{background:#f29447}.acts #dl:active{background:#d06f20}
 
-main{flex:1;min-height:0;display:grid;grid-template-columns:316px minmax(0,1fr) 372px}
-aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-height:0}
-#left{border:0;border-right:1px solid var(--line)}
-.panel{flex:1;overflow-y:auto;padding:20px 20px 40px;overscroll-behavior:contain}
-#panel:focus{outline:0}
-#tabs{display:flex;border-bottom:1px solid var(--line)}
-#tabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;min-height:50px;color:var(--soft)}
-#tabs button:hover{background:var(--fill)}
-#tabs button[aria-selected=true]{border-color:var(--blue);color:var(--ink);font-weight:700}
-#tabs button:focus-visible{outline-offset:-3px}
-
-/* Panggung kaos. Bayangan hanya di sini, untuk memisahkan alat yang mengambang dari kaos di belakangnya. */
-#stage{position:relative;overflow:hidden;background:radial-gradient(90% 70% at 50% 42%,#cfcfcc 0,#bfbfbc 55%,#adadaa 100%)}
+/* Kaos memenuhi layar; alat mengambang di atasnya. --kiri dan --bawah adalah ruang yang sedang dipakai panel,
+   supaya kaos selalu berada di tengah sisa ruang dan tidak tertutup. Bayangan menandai lapisan di atas kaos. */
+#stage{--kiri:0px;--bar:100px;--bawah:var(--bar);--naik:0 1px 2px #14252b24,0 6px 18px #14252b1f;flex:1;min-height:0;position:relative;overflow:hidden;background:radial-gradient(75% 75% at 50% 45%,#d2d2cf 0,#bfbfbc 55%,#a9a9a6 100%)}
 #stage.flat{background:var(--stage)}
-#c3,#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage.buka{--kiri:392px}
+#c3,#cv{position:absolute;left:var(--kiri);top:0;width:calc(100% - var(--kiri));height:calc(100% - var(--bawah));touch-action:none;user-select:none;-webkit-user-select:none}
 #c3{cursor:grab}
 #c3:focus-visible,#cv:focus-visible{outline-offset:-3px}
 #cv text{font-family:Barlow,Arial,sans-serif;font-weight:600}
 [data-el]{cursor:move}[data-h]{cursor:nwse-resize}[data-h=r]{cursor:grab}[data-h=x]{cursor:ew-resize}[data-h=y]{cursor:ns-resize}
 #load{position:absolute;inset:45% 0 auto;text-align:center}
-#mode,.zoom,#views{position:absolute;z-index:1;display:flex;gap:2px;padding:4px;border-radius:var(--r2);background:#fff;box-shadow:0 1px 2px #14252b24,0 6px 18px #14252b1f}
+#mode,.zoom,#views{position:absolute;z-index:1;display:flex;gap:2px;padding:4px;border-radius:var(--r2);background:#fff;box-shadow:var(--naik)}
 :is(#mode,.zoom,#views) button{border:0;border-radius:var(--r)}
-#mode{left:50%;top:16px;transform:translateX(-50%)}
+#mode{left:calc((100% + var(--kiri))/2);top:16px;transform:translateX(-50%)}
 #mode button{white-space:nowrap;padding:6px 18px}#mode button[aria-pressed=true]{background:var(--blue);color:#fff}
 .flat #mode{top:36px}
-#tip{position:absolute;left:50%;top:82px;transform:translateX(-50%);margin:0;font-size:15px;pointer-events:none;white-space:nowrap}#tip.off{visibility:hidden}
-.zoom{right:16px;top:16px;flex-direction:column}.flat .zoom{top:36px}
+#tip{position:absolute;left:calc((100% + var(--kiri))/2);top:80px;transform:translateX(-50%);margin:0;font-size:15px;pointer-events:none;white-space:nowrap}#tip.off,.buka #tip{visibility:hidden}
+.zoom{right:16px;bottom:24px}
 .zoom button{width:44px;padding:0}
 #spin[aria-pressed=true]{background:var(--blue);color:#fff}
-#views{left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100% - 24px)}
-#views button{width:104px;padding:4px 4px 5px;font-size:14px;line-height:1.2;white-space:nowrap}
-#views :is(svg,canvas){display:block;width:100%;height:60px;margin-bottom:4px;border-radius:4px;background:#cfcfcc;object-fit:contain;pointer-events:none}
-#toast{position:absolute;z-index:2;left:50%;top:80px;transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100% - 130px));padding:10px 16px;border-radius:var(--r);background:var(--ink);color:#fff;font-size:15px;visibility:hidden}
-#toast.on{visibility:visible}.flat #toast{top:100px}
+#views{right:16px;top:calc((100% - var(--bawah))/2);transform:translateY(-50%);flex-direction:column}
+#views button{width:88px;padding:4px 4px 5px;font-size:14px;line-height:1.2;white-space:nowrap}
+#views :is(svg,canvas){display:block;width:100%;height:56px;margin-bottom:4px;border-radius:4px;background:#cfcfcc;object-fit:contain;pointer-events:none}
+
+/* Bar alat: warna header, supaya terbaca sebagai alat utama dan bukan bagian dari kaos. */
+#bar{--ring:var(--tape);position:absolute;z-index:2;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:14px;background:var(--deep);box-shadow:var(--naik)}
+#bar button{display:flex;flex-direction:column;align-items:center;gap:5px;width:92px;min-height:62px;padding:7px 4px 5px;border:0;border-radius:9px;background:none;color:#fff;font-size:15px;line-height:1.1}
+#bar button:hover{background:var(--deep2)}#bar button[aria-expanded=true]{background:#fff;color:var(--ink)}
+.kini{display:grid;place-items:center;height:30px}.kini b{font-size:23px;font-weight:700;line-height:1}
+.kini svg{width:42px;height:30px}#t-warna svg{width:40px;height:24px;border:2px solid #fff;border-radius:5px}#t-warna[aria-expanded=true] svg{border-color:var(--ink)}
+#sheet{position:absolute;z-index:1;left:16px;top:16px;max-height:calc(100% - 32px);width:360px;display:flex;flex-direction:column;border-radius:var(--r2);background:#fff;box-shadow:var(--naik);overflow:hidden}
+.kepala{display:flex;align-items:center;justify-content:space-between;gap:12px}.kepala h2{margin:0;font-size:21px}.kepala button{padding:6px 12px}
+#sheet .kepala{padding:12px 12px 12px 20px;border-bottom:1px solid var(--line)}
+.panel{flex:1;overflow-y:auto;padding:18px 20px 32px;overscroll-behavior:contain}
+#panel:focus{outline:0}
+#colname{margin:16px 0 8px;font-size:17px;font-weight:700}
+#toast{position:absolute;z-index:3;left:calc((100% + var(--kiri))/2);top:78px;transform:translateX(-50%);width:max-content;max-width:min(440px,calc(100% - var(--kiri) - 24px));padding:10px 16px;border-radius:var(--r);background:var(--ink);color:#fff;font-size:15px;visibility:hidden}
+#toast.on{visibility:visible}.flat #toast{top:98px}
 
 /* Satu tanda untuk semua pilihan aktif di panel: garis biru dan latar biru muda. */
 :is(.seg,.slots,.mot,#views,td) button[aria-pressed=true]{background:var(--wash);border-color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue2)}
 
 h2{margin:26px 0 10px;font-size:17px;font-weight:700;line-height:1.25}h2:first-child{margin-top:0}
-.hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:26px 0 10px}.hd:first-child{margin-top:0}.hd h2{margin:0}.hd span{color:var(--soft);font-size:15px}
 p{margin:0 0 12px}.hint{color:var(--soft);font-size:15px}
 .row{display:flex;flex-wrap:wrap;gap:8px}.row>button{flex:1 1 auto}.seg{flex-wrap:nowrap;gap:6px}.seg>button{flex:1 1 0;padding:8px 4px;font-size:15px}
 .row.seg.tiga{display:grid;grid-template-columns:repeat(3,1fr)}.row.seg.dua{display:grid;grid-template-columns:1fr 1fr}
@@ -77,7 +80,7 @@ p{margin:0 0 12px}.hint{color:var(--soft);font-size:15px}
 .isi>button{padding:8px 4px}.isi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.isi .pri{grid-column:1/-1;min-height:50px}
 .slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .slots button{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 8px;line-height:1.25;font-size:15px}.slots svg{flex:none;width:44px;height:42px}
-small{font-size:14px;font-weight:500;color:var(--soft)}.slots small,.tgl small,.list b,.opt small{display:block}
+small{font-size:14px;font-weight:500;color:var(--soft)}.slots small,.tgl small,.ket small,.list b,.opt small{display:block}
 .ms{fill:#fff;stroke:#6d8087;stroke-width:1.3}.mr{fill:var(--orange)}.mc{fill:#dfe6e8;stroke:#6d8087;stroke-width:1.3}
 .tgl{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px;text-align:left;line-height:1.3}.tgl svg{width:48px;height:36px;flex:none}.tgl span{flex:1}
 .tgl i{position:relative;flex:none;width:44px;height:26px;border-radius:13px;background:#74858b}.tgl i:after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
@@ -117,23 +120,38 @@ td button{width:100%;padding:0}
 tfoot td{padding-top:10px;font-weight:700}
 .mot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mot button{padding:8px;font-size:15px}.mot canvas{display:block;width:100%;height:34px;margin-bottom:6px}
 dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:0;border-radius:var(--r2);color:var(--ink)}
-dialog::backdrop{background:#14252b99}dialog h2:first-child{font-size:22px}
+dialog::backdrop{background:#14252b99}dialog>h2:first-child{font-size:22px}
 .opt{display:block;width:100%;margin-bottom:8px;padding:10px 14px;text-align:left;line-height:1.35}.opt.pri small{color:#fff}
 dialog .file-m{display:none}
 
-@media(min-width:1500px){main{grid-template-columns:350px minmax(0,1fr) 420px}}
-@media(max-width:1099px){main{grid-template-columns:minmax(0,1fr) 352px}#left{display:none}#views button{width:96px}#views :is(svg,canvas){height:46px}}
-@media(max-height:760px) and (min-width:861px){#views :is(svg,canvas){height:40px}}
+/* Galeri contoh. Kartu dengan desain di punggung dua kali lebih lebar karena memuat dua foto. */
+dialog.gal{width:min(1120px,calc(100vw - 32px));padding:24px 28px 28px}dialog.gal .kepala h2{font-size:clamp(24px,3.4vw,34px)}
+.gal .hint{margin:4px 0 18px;font-size:17px}
+.kartu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:dense;gap:14px}
+.kartu button{display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:var(--r2);text-align:left}
+.kartu .lebar{grid-column:span 2}
+.foto{display:grid;place-items:center;width:100%;height:236px;background:#cbcbc8;font-weight:500}.foto canvas{display:block;width:100%;height:236px;object-fit:contain}
+.ket{padding:10px 14px 12px;font-size:17px;line-height:1.3}
+
+@media(max-width:1100px){#stage.buka{--kiri:352px}#sheet{left:12px;top:12px;max-height:calc(100% - 24px);width:328px}#stage.buka #bar{left:calc((100% + var(--kiri))/2)}.zoom{bottom:auto;top:16px}#stage.buka .zoom{display:none}.flat .zoom{top:36px}}
 @media(max-width:860px){
-  header{height:56px;padding:0 12px;gap:8px}header h1 img{width:82px;height:38px}.file{display:none}dialog .file-m{display:block}
+  header{height:56px;padding:0 12px;gap:8px}header h1 img{width:82px;height:38px}.file,#contoh{display:none}dialog .file-m{display:block}
   .acts{gap:4px}#menu{padding:8px 12px;margin-right:4px}.acts #dl{padding:8px 16px}
-  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,56fr) minmax(0,44fr)}
-  #right{border-left:0;border-top:1px solid var(--line)}.panel{padding:16px 16px 32px}
-  #views{bottom:8px;width:calc(100% - 16px);max-width:none}.flat #views{left:calc(50% + 12px);width:calc(100% - 36px)}#views button{flex:1 1 auto;width:auto;padding:4px 2px}#views :is(svg,canvas){display:none}
-  #tip{top:auto;bottom:66px}#mode{left:8px;top:8px;transform:none}.flat #mode{left:32px;top:32px}#mode button{padding:6px 12px;font-size:15px}.zoom{right:8px;top:8px}.flat .zoom{top:32px}#toast,.flat #toast{top:92px}
+  #mode{left:calc(var(--kiri) + 8px);top:8px;transform:none}.flat #mode{left:calc(var(--kiri) + 32px);top:32px}#mode button{padding:6px 12px;font-size:15px}
+  #views{right:8px}#views button{width:66px;min-height:44px;font-size:13px;padding:3px}#views :is(svg,canvas){height:34px;margin-bottom:2px}
+  dialog.gal{padding:16px}.kartu{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.foto,.foto canvas{height:168px}.ket{padding:8px 10px 10px}
 }
-@media(max-width:860px) and (orientation:landscape),(max-height:500px){
-  header{height:52px}main{grid-template-columns:minmax(0,1fr) minmax(300px,42vw);grid-template-rows:minmax(0,1fr)}#left{display:none}#right{border-top:0;border-left:1px solid var(--line)}#views :is(svg,canvas),#tip{display:none}.zoom button:nth-child(n+2){display:none}
+@media(max-width:860px) and (orientation:portrait){
+  #stage,#stage.buka{--kiri:0px;--bar:74px}#stage.buka{--bawah:calc(74px + 46%)}
+  #bar,#stage.buka #bar{left:0;right:0;bottom:0;height:74px;transform:none;border-radius:0;padding:6px 8px;box-shadow:none}#bar button{flex:1;width:auto}
+  #c3{width:calc(100% - 76px)}
+  #sheet{left:0;right:0;top:auto;bottom:74px;width:auto;height:46%;max-height:none;border-radius:14px 14px 0 0}#sheet .kepala{padding:6px 8px 6px 16px}.panel{padding:14px 16px 28px}
+  .zoom,.flat .zoom{left:8px;right:auto;top:auto;bottom:84px}.flat .zoom{left:32px}
 }
-@media(prefers-reduced-motion:no-preference){button{transition:background-color .12s,border-color .12s}}
+@media(max-width:860px) and (max-height:760px){#views :is(svg,canvas){display:none}}
+@media(max-height:500px){
+  header{height:52px}#stage{--bar:60px}#bar{bottom:6px;padding:4px}#bar button{flex-direction:row;justify-content:center;width:auto;min-height:44px;padding:4px 10px}.kini svg{width:30px;height:22px}#t-warna svg{width:28px;height:18px}.kini b{font-size:18px}
+  #sheet{top:8px;max-height:calc(100% - 16px);left:8px}#views :is(svg,canvas),#tip{display:none}#views{padding:3px;gap:0}.zoom button:nth-child(n+2){display:none}.zoom{right:88px}
+}
 @media(max-width:350px){header{padding:0 8px;gap:4px}header h1 img{width:65px;height:30px}.acts{gap:2px}#menu{padding:8px;margin-right:2px}.acts #dl{padding:8px 10px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .12s,border-color .12s}#sheet:not([hidden]){animation:masuk .18s ease-out}@keyframes masuk{from{opacity:0;transform:translateY(14px)}}}
