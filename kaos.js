@@ -161,7 +161,7 @@ function garment(st, view, uid, cahaya) {
       [P`M${-u - 1.6} ${y0 + 3}Q${-u - 2} ${(y0 + e) / 2} ${-u} ${e}`, 3.4, 0, 1, 'b2'], [P`M${u + 1.6} ${y0 + 3}Q${u + 2} ${(y0 + e) / 2} ${u} ${e}`, 3, 0, .8, 'b2'],
       [P`M${-1} ${y0 + 3}Q${2} ${(y0 + e) / 2} ${1} ${e - 3}`, 5, 1, 1.1, 'b2'],
       [P`M${-u + 1} ${y0 + 9}Q${-3} ${y0 + 12} ${-2} ${y0 + 16}`, 1.1, 0, .5, 'b1'], [P`M${u - 1} ${y0 + 8}Q${u - 4} ${y0 + 12} ${u - 4} ${y0 + 17}`, 1.1, 0, .5, 'b1'],
-      ...(g.long ? [30, 37, 43].map((k, i) => [P`M${-u - 1} ${y0 + k}Q0 ${y0 + k + 3 - i} ${u + 1} ${y0 + k - 1}`, 1.2, 0, .7, 'b1']) : [])], sleeve)}</g>${st.cuff ? '' : stitch(hem, sleeve)}${st.cuff ? '' : g.long ? `<path d="${hem}" fill="none" stroke="${line(sleeve)}" stroke-width=".16"/>` : stitch(P`M${-u - .1} ${e - 1.9}Q0 ${e - 1} ${u + .1} ${e - 1.9}`, sleeve)}${edge(s.sleeve, sleeve)}</g>`;
+      ...(g.long ? [[28, .1, .45], [32, -.35, .55], [36, .15, .45], [50, -.1, .35]].map(([k, x, o]) => [P`M${u + 1} ${y0 + k}Q${u * .6} ${y0 + k + .6} ${u * x} ${y0 + k - 2}`, 1.3, 0, o, 'b1']) : [])], sleeve)}</g>${st.cuff ? '' : stitch(hem, sleeve)}${st.cuff ? '' : g.long ? `<path d="${hem}" fill="none" stroke="${line(sleeve)}" stroke-width=".16"/>` : stitch(P`M${-u - .1} ${e - 1.9}Q0 ${e - 1} ${u + .1} ${e - 1.9}`, sleeve)}${edge(s.sleeve, sleeve)}</g>`;
     return { g, defs, base, over, clips: { [view]: s.sleeve } };
   }
 
@@ -179,7 +179,7 @@ function garment(st, view, uid, cahaya) {
     const q = (a, b, c) => P`M${mx(a[0])} ${a[1]}Q${mx(b[0])} ${b[1]} ${mx(c[0])} ${c[1]}`;
     const list = [[q([h, ah], at(.55, 1.05), [fx, fy]), 5, 0, 1.15, 'b2'], [s.seam, 2.6, 0, .9, 'b2'], [q(at(.05, .28), at(.5, .3), at(.95, .3)), 4, 1, .75, 'b2'],
       [q(at(.12, .95), at(.35, .62), at(.62, .5)), 1.1, 0, .75, 'b1'], [q(at(.18, 1.1), at(.5, .85), at(.8, .74)), 1, 0, .6, 'b1']];
-    if (g.long) for (const t of [.42, .5, .58, .8, .87]) list.push([q(at(t, .05), at(t + .02, .5), at(t - .03, 1.05)), 1.1, 0, .6, 'b1']);
+    if (g.long) for (const [t, k, o] of [[.44, .5, .5], [.51, .34, .6], [.575, .55, .5], [.84, .5, .4]]) list.push([q(at(t, 1.08), at(t + .005, .8), at(t - .035, k)), 1.3, 0, o, 'b1']); // lipatan siku mulai dari sisi dalam dan hilang di tengah, supaya tidak terbaca sebagai motif garis
     const hem = off => { const k = off; return P`M${mx(ex - g.cos * k)} ${ey - g.sin * k}Q${mx((ex + fx) / 2 + g.cos * (.6 - k))} ${(ey + fy) / 2 + g.sin * (.6 - k)} ${mx(fx - g.cos * k)} ${fy - g.sin * k}`; };
     const cid = m < 0 ? 'sl' : 'sr', manset = g.long;
     return `${karet(hem, g.long ? 5.2 : 2.5, cid)}<g clip-path="${url(cid)}">${folds(list, sleeve)}${st.cuff ? '' : manset ? `<path d="${hem(g.long ? 5 : 2.4)}" fill="none" stroke="${line(sleeve)}" stroke-width=".2"/>` : stitch(hem(2), sleeve) + stitch(hem(2.4), sleeve)}</g>${edge(s.d, sleeve)}`;
