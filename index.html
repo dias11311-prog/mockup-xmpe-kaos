@@ -7,18 +7,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Caveat:wght@700&family=Graduate&family=Lobster&family=Montserrat:wght@700&family=Oswald:wght@600&family=Permanent+Marker&family=Playfair+Display:wght@700&family=Poppins:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Barlow:wght@500;600;700&family=Bebas+Neue&family=Caveat:wght@700&family=Graduate&family=Lobster&family=Montserrat:wght@700&family=Oswald:wght@600&family=Permanent+Marker&family=Playfair+Display:wght@700&family=Poppins:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>Mockup XMPE</h1>
+  <h1><img id="logo" width="95" height="44" alt="Mockup XMPE"></h1>
   <div class="file"><label class="sr" for="name">Nama desain</label><input id="name" maxlength="60" placeholder="Nama desain" autocomplete="off"></div>
   <div class="acts">
-    <button id="undo" title="Urungkan (Ctrl+Z)">Urungkan</button>
-    <button id="redo" title="Ulangi (Ctrl+Y)">Ulangi</button>
+    <button id="undo" class="ic" aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 4L4 9l5 5M4 9h10a5.5 5.5 0 0 1 0 11H9" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+    <button id="redo" class="ic" aria-label="Ulangi" title="Ulangi (Ctrl+Y)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 4l5 5-5 5M20 9H10a5.5 5.5 0 0 0 0 11h5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
     <button id="menu" aria-haspopup="dialog">Proyek</button>
-    <button id="dl" class="pri" aria-haspopup="dialog">Unduh</button>
+    <button id="dl" aria-haspopup="dialog">Unduh</button>
   </div>
 </header>
 <main>
@@ -42,6 +42,7 @@
 <input type="file" id="fPrj" accept=".json,application/json" hidden aria-label="Buka file proyek">
 <dialog id="dlg" aria-labelledby="dlgT"></dialog>
 <script src="logo.js"></script>
+<script>document.getElementById('logo').src = LOGO_XMPE;</script>
 <script src="kaos.js"></script>
 <script src="foto.js"></script>
 <script src="desain.js"></script>

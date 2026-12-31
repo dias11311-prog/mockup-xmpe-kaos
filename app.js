@@ -32,6 +32,9 @@ const TPL = {
   polos: ['Kaos polos', 'Mulai dari kosong', async () => { }]
 };
 
+const contoh = (tanpa = []) => Object.entries(TPL).filter(([k]) => !tanpa.includes(k)).map(([k, t]) => `<button class="opt" data-t="${k}">${t[0]}<small>${t[1]}</small></button>`).join('');
+async function pakaiContoh(t) { st = { ...st, els: [] }; await TPL[t][2](); sel = null; setView('front'); commit(); all(); }
+
 // ---------- riwayat dan penyimpanan ----------
 const snap = () => ({ ...st, color: { ...st.color }, sizes: structuredClone(st.sizes), qty: { ...st.qty }, els: st.els.map(e => ({ ...e })) });
 const sig = s => JSON.stringify(s, (k, v) => k === 'src' ? undefined : v);
@@ -202,12 +205,16 @@ function kaosHtml() {
   const bagian = [['all', 'Semua'], ['body', 'Badan'], ['sleeve', 'Lengan'], ['rib', st.neck === 'polo' ? 'Kerah' : 'Leher'], ...(st.cuff ? [['cuff', 'Karet']] : []), ...(st.neck === 'polo' && BUKAAN[st.buka].warna ? [['plak', BUKAAN[st.buka].warna]] : [])];
   if (!bagian.some(b => b[0] === target)) target = 'all'; const col = target === 'all' ? st.color.body : warna(st)[target];
   const polo = st.neck === 'polo'; if (!polo) leher = st.neck;
-  return `<button class="tgl" role="switch" aria-checked="${polo}" data-kerah="1">${neckIcon('polo')}<span>Kaos berkerah<small>${polo ? 'Aktif: ' + namaKerah(st).toLowerCase() : 'Mati: kaos biasa tanpa kerah'}</small></span><i aria-hidden="true"></i></button>
-      <button class="tgl" role="switch" aria-checked="${st.cuff}" data-karet="1">${karetIcon}<span>Karet lengan<small>${st.cuff ? 'Aktif: ujung lengan pakai rib' : 'Mati: ujung lengan jahit biasa'}</small></span><i aria-hidden="true"></i></button>
-      ${polo ? `<h2>Model kerah</h2>${seg('kerah', st.kerah, Object.entries(KERAH).map(([k, l]) => [k, bukaIcon({ kerah: k }) + l])).replace('row seg', 'row seg dua')}<h2>Model bukaan</h2>${seg('buka', st.buka, Object.entries(BUKAAN).map(([k, b]) => [k, bukaIcon({ buka: k }) + b.nama])).replace('row seg', 'row seg tiga')}` : `<h2>Bentuk leher</h2>${seg('neck', st.neck, [['o', neckIcon('o') + 'O-neck'], ['v', neckIcon('v') + 'V-neck']])}`}
-      <h2>Warna</h2>${`<div class="row seg${bagian.length > 4 ? ' tiga' : ''}" style="margin-bottom:12px">${bagian.map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>`}${swatch('data-col', col)}
+  const nama = COLORS.find(c => c[1] === col)?.[0] || col, segs = (k, o, kls) => seg(k, st[k], o).replace('row seg', 'row seg ' + kls);
+  return `<div class="hd"><h2>Warna</h2><span id="colname">${nama}</span></div>
+      <div class="row seg${bagian.length > 4 ? ' tiga' : ''}" style="margin-bottom:12px">${bagian.map(([a, l]) => `<button data-target="${a}" aria-pressed="${target === a}">${l}</button>`).join('')}</div>${swatch('data-col', col)}
       <label class="f" style="margin-top:14px"><span>Warna lain</span><input type="color" id="i-col" value="${col}"></label>
+      <h2>${polo ? 'Kerah' : 'Leher'}</h2>
+      ${polo ? segs('kerah', Object.entries(KERAH).map(([k, l]) => [k, bukaIcon({ kerah: k }) + l]), 'dua') : seg('neck', st.neck, [['o', neckIcon('o') + 'O-neck'], ['v', neckIcon('v') + 'V-neck']])}
+      <button class="tgl" role="switch" aria-checked="${polo}" data-kerah="1">${neckIcon('polo')}<span>Kaos berkerah<small>${polo ? namaKerah(st) : 'Polo atau shanghai'}</small></span><i aria-hidden="true"></i></button>
+      ${polo ? `<h2>Bukaan depan</h2>${segs('buka', Object.entries(BUKAAN).map(([k, b]) => [k, bukaIcon({ buka: k }) + b.nama]), 'tiga')}` : ''}
       <h2>Lengan</h2>${seg('long', st.long, [['false', 'Pendek'], ['true', 'Panjang']])}
+      <button class="tgl" role="switch" aria-checked="${st.cuff}" data-karet="1">${karetIcon}<span>Karet lengan<small>${st.cuff ? 'Ujungnya pakai rib' : 'Ujungnya jahit biasa'}</small></span><i aria-hidden="true"></i></button>
       <h2>Potongan</h2>${seg('fit', st.fit, [['slim', 'Slim'], ['reguler', 'Reguler'], ['oversize', 'Oversize']])}
       <h2>Ukuran di layar</h2>${seg('size', st.size, SIZE_KEYS.map(k => [k, k]))}<p class="hint" style="margin-top:10px">${sizeLine()}</p>`;
 }
@@ -228,7 +235,7 @@ function panel() {
       <label class="f"><span>Catatan</span><textarea id="i-note" maxlength="600">${esc(st.note)}</textarea></label>`;
   } else if (e) {
     P.innerHTML = `<div class="row" style="margin-bottom:16px"><button data-a="back">Selesai</button><button data-a="dup">Gandakan</button><button data-a="del">Hapus</button></div><div id="warn"></div>
-      <h2>${esc(describe(e))}</h2>${content(e)}
+      <h2 id="judul">${esc(describe(e))}</h2>${content(e)}
       <h2>Ukuran dan letak</h2>
       ${e.type === 'motif' ? `<label class="chk"><input type="checkbox" id="i-full" ${e.full ? 'checked' : ''}> Selebar ${isSleeve(e.view) ? 'lengan' : 'kaos'}</label>` : ''}
       ${e.full ? '' : '<label class="f"><span>Besar kecil</span><input type="range" id="i-size" min="2" max="45" step=".5"></label>'}
@@ -241,7 +248,7 @@ function panel() {
     fill(); warnBox();
   } else {
     P.innerHTML = `<h2>${VIEWS[view]}: pilih posisi</h2><div class="slots">${SLOTS.filter(s => s.view === view).map(s => `<button data-s="${s.id}" aria-pressed="${s.id === slot}">${mini(s)}<span>${s.label}<small>${s.full ? 'tinggi ' + s.h : s.w + ' × ' + s.h} cm</small></span></button>`).join('')}</div>
-      <h2>Isi dengan</h2><div class="row"><button class="pri" data-add="image">Gambar dari perangkat</button><button data-add="logo">Logo XMPE</button><button data-add="text">Teks</button><button data-add="motif" aria-expanded="${adding === 'motif'}">Motif</button></div>
+      <h2>Isi dengan</h2><div class="isi"><button class="pri" data-add="image">Gambar dari perangkat</button><button data-add="logo">Logo XMPE</button><button data-add="text">Teks</button><button data-add="motif" aria-expanded="${adding === 'motif'}">Motif</button></div>
       ${adding === 'motif' ? `<div class="mot" style="margin-top:12px">${motifs()}</div>` : ''}
       <h2>Desain yang terpasang</h2><div id="list"></div>`;
     drawMotifs('#e47f2f', '#169ebb'); list();
@@ -260,7 +267,7 @@ const sizeLine = () => { const z = st.sizes[st.fit][st.size]; return `Lebar ${cm
 const total = () => SIZE_KEYS.reduce((a, k) => a + (st.qty[k] || 0), 0) || '0';
 function list() {
   const L = $('#list'); if (!L) return;
-  L.innerHTML = st.els.length ? `<ul class="list">${st.els.map(e => `<li><button class="go" data-sel="${e.id}"><span class="th"></span><span><b>${esc(describe(e))}</b><small>${posName(e)}, ${cm(elW(e, G))} × ${cm(e.h)} cm</small></span></button><button class="del" data-del="${e.id}" aria-label="Hapus ${esc(describe(e))}">Hapus</button></li>`).join('')}</ul><button data-clear="1" style="margin-top:12px">Hapus semua desain</button>` : '<p class="hint">Kaos masih polos. Pilih posisi di atas, lalu isi dengan gambar, logo, teks, atau motif.</p>';
+  L.innerHTML = st.els.length ? `<ul class="list">${st.els.map(e => `<li><button class="go" data-sel="${e.id}"><span class="th"></span><span><b>${esc(describe(e))}</b><small>${posName(e)}, ${cm(elW(e, G))} × ${cm(e.h)} cm</small></span></button><button class="del" data-del="${e.id}" aria-label="Hapus ${esc(describe(e))}">Hapus</button></li>`).join('')}</ul><button data-clear="1" style="margin-top:12px">Hapus semua desain</button>` : `<p class="hint">Kaos masih polos. Isi posisi di atas, atau mulai dari contoh ini:</p>${contoh(['polos'])}`;
   L.querySelectorAll('.th').forEach((t, i) => { const e = st.els[i], b = bitmap(e.full ? { ...e, w: elW(e, G) } : e), f = () => b.url && (t.style.backgroundImage = `url(${b.url})`); b.ready ? f() : b.p.then(f); });
 }
 function content(e) {
@@ -280,7 +287,7 @@ function warnBox() { const w = $('#warn'), e = cur(); if (w && e) { const c = ch
 function all() { base(); thumbs(); panel(); }
 
 let txt = 0;
-async function retext(e, ch) { Object.assign(e, ch); const k = ++txt, b = await bitmap(e).p; if (k !== txt && !ch.font) return; if (!b.ready) return; const cy = e.y + e.h / 2; e.ar = b.ratio; e.emw = b.emw; const max = Math.max(e.w, slotById[e.slot]?.w || 0); e.fs = Math.min(e.fs, max / b.emw); e.w = e.fs * b.emw; e.h = e.w / b.ratio; e.y = r1(cy - e.h / 2); art(); thumbs(); fill(); warnBox(); }
+async function retext(e, ch) { Object.assign(e, ch); if ($('#judul')) $('#judul').textContent = describe(e); const k = ++txt, b = await bitmap(e).p; if (k !== txt && !ch.font) return; if (!b.ready) return; const cy = e.y + e.h / 2; e.ar = b.ratio; e.emw = b.emw; const max = Math.max(e.w, slotById[e.slot]?.w || 0); e.fs = Math.min(e.fs, max / b.emw); e.w = e.fs * b.emw; e.h = e.w / b.ratio; e.y = r1(cy - e.h / 2); art(); thumbs(); fill(); warnBox(); }
 function added(e) { sel = e.id; tab = 'desain'; adding = ''; if (e.view !== view) { setView(e.view); sel = e.id; } commit(); art(); thumbs(); panel(); if (innerWidth > 860) (mode === '3d' ? c3 : cv).focus({ preventScroll: true }); }
 async function pick(kind) {
   if (kind === 'image') { swap = null; $('#fImg').click(); }
@@ -337,6 +344,7 @@ main.addEventListener('click', async ev => {
   else if (d.add) pick(d.add);
   else if (d.m) { if (e) { e.motif = d.m; commit(); art(); thumbs(); panel(); } else added(put(slot, motifEl({ motif: d.m }))); }
   else if (d.sel) { const q = st.els.find(x => x.id === d.sel); if (q.view !== view) setView(q.view); sel = q.id; ui(); panel(); $('#panel').scrollTop = 0; }
+  else if (d.t) { await pakaiContoh(d.t); toast('Contoh terpasang. Klik desainnya di kaos untuk mengubah.'); }
   else if (d.del) del(d.del);
   else if (d.clear) { st.els = []; sel = null; commit(); all(); toast('Semua desain dihapus. Bisa dikembalikan lewat Urungkan.'); }
   else if (b.id === 'zreset') { st.sizes[st.fit] = structuredClone(SIZE_DEFAULT[st.fit]); commit(); all(); toast('Ukuran kembali ke angka awal.'); }
@@ -353,7 +361,7 @@ main.addEventListener('click', async ev => {
 });
 main.addEventListener('input', ev => {
   const i = ev.target, d = i.dataset, e = cur(), v = parseFloat(i.value);
-  if (i.id === 'i-col') { setCol(i.value); base(); thumbs(); }
+  if (i.id === 'i-col') { setCol(i.value); $('#colname').textContent = i.value; base(); thumbs(); }
   else if (d.z) { const [k, q] = d.z.split('.'); if (v >= 5 && v <= 130) { st.sizes[st.fit][k][q] = v; if (k === st.size) base(); thumbs(); } }
   else if (d.q) { st.qty[d.q] = Math.max(0, Math.floor(v) || 0); $('#tot').textContent = total(); }
   else if (i.id === 'i-bahan') st.bahan = i.value; else if (i.id === 'i-note') st.note = i.value;
@@ -412,18 +420,21 @@ $('#dl').onclick = () => {
     <button data-x="close">Tutup</button>`;
   $('#i-bg').value = bg; $('#i-bg').onchange = ev => bg = ev.target.value; dlg.showModal();
 };
+dlg.addEventListener('input', ev => { if (ev.target.id === 'name-m') st.name = $('#name').value = ev.target.value; });
+dlg.addEventListener('change', ev => { if (ev.target.id === 'name-m') commit(); });
 $('#menu').onclick = () => {
   dlg.innerHTML = `<h2 id="dlgT">Proyek</h2><p class="hint">Pekerjaan tersimpan otomatis di browser ini saja. Simpan file proyek kalau mau pindah perangkat atau punya beberapa desain.</p>
+    <label class="f file-m"><span>Nama desain</span><input type="text" id="name-m" maxlength="60" value="${esc(st.name)}" autocomplete="off"></label>
     <button class="opt" data-x="save">Simpan file proyek</button><button class="opt" data-x="open">Buka file proyek</button>
     <h2 style="font-size:16px">Mulai ulang dari contoh</h2><p class="hint">Desain sekarang diganti. Masih bisa dikembalikan lewat Urungkan.</p>
-    ${Object.entries(TPL).map(([k, t]) => `<button class="opt" data-t="${k}">${t[0]}<small>${t[1]}</small></button>`).join('')}<button data-x="close">Tutup</button>`; dlg.showModal();
+    ${contoh()}<button data-x="close">Tutup</button>`; dlg.showModal();
 };
 dlg.addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b) return; const { x, t } = b.dataset, f = fname(); if (b.id === 'x') return;
   if (x === 'close') dlg.close();
   if (x === 'save') { await offer(f + '.json', new Blob([JSON.stringify(snap(), (k, v) => k === 'src' && v === LOGO_XMPE ? undefined : v)], { type: 'application/json' })); dlg.close(); }
   if (x === 'open') { dlg.close(); $('#fPrj').click(); }
-  if (t) { dlg.close(); const keep = { ...st }; st = { ...keep, els: [] }; await TPL[t][2](); sel = null; setView('front'); commit(); all(); }
+  if (t) { dlg.close(); await pakaiContoh(t); }
   const png = async (v, s) => offer(`${f}-${s}.png`, await toBlob(await mockupCanvas(st, v, bg), 'image/png')), close = () => dlg.close();
   if (x === 'fb') { await busy(b, () => png(['front', 'back'], 'mockup')); close(); } if (x === 'four') { await busy(b, () => png(['front', 'back', 'right', 'left'], 'mockup-4-sisi')); close(); }
   if (x === 'p3') { await busy(b, async () => offer(f + '-3d.png', await toBlob(Kaos3D.shots([[Kaos3D.o.yaw, Kaos3D.o.pitch, 1]], 2000, 2000, bg), 'image/png'))); close(); }
